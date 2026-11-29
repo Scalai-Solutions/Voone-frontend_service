@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight, BarChart3, Building2, Gift, Mail, MapPin, MessageSquare, Sparkles, Target, Users, WalletCards } from "lucide-react";
 
 import { ClinicAccountActions, ClinicCredentialsActions } from "@/components/admin/clinic-account-actions";
+import { ClinicLinkQrCard } from "@/components/admin/clinic-link-qr-card";
 import { BillingStep } from "@/components/admin/clinic-setup-flow";
 import { billingDraftFrom } from "@/components/billing/billing-fields";
 import { CopyLinkRow } from "@/components/admin/copy-link-row";
@@ -12,7 +13,8 @@ import { WalletStatusBadges } from "@/components/shared/status-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getAdminClinic, getAdminClinicOpenRequests, getAdminClinicPrograms } from "@/lib/admin-api";
-import { getClinicSignupUrl } from "@/lib/app-url";
+import { getClinicClubUrl, getClinicSignupUrl } from "@/lib/app-url";
+import { clinicLinkNotices } from "@/lib/clinic-link-notices";
 import { ApiError, type MilestoneRewardsInput } from "@/lib/api-client";
 
 const ownerLabel = (clinic: Awaited<ReturnType<typeof getAdminClinic>>) =>
@@ -32,7 +34,13 @@ export default async function ClinicDetailPage({ params }: PageProps<"/admin/cli
   const draftProgram = programs.find((program) => program.status === "BORRADOR");
   const programActionLabel = activeProgram ? "Ver programa activo" : draftProgram ? "Continuar programa" : "Configurar programa";
   const template = clinic.template;
-  const shortSignupUrl = await getClinicSignupUrl(clinic.slug);
+  const [shortSignupUrl, signupUrl, clubUrl] = await Promise.all([
+    getClinicSignupUrl(clinic.slug),
+    // The same links as the posters printed from the clinic's own dashboard, keyed by its UUID.
+    getClinicSignupUrl(clinic.id),
+    getClinicClubUrl(clinic.id),
+  ]);
+  const linkNotices = clinicLinkNotices(clinic.isActive, programs);
   // Real progress, not a guess: each item is a fact about the centre (founders' E2E item 17).
   const credentials = clinic.onboardingCredentials;
   const progressItems = [
@@ -89,6 +97,18 @@ export default async function ClinicDetailPage({ params }: PageProps<"/admin/cli
             <span className="mt-3 block h-2 rounded-full bg-[#eadfd8]"><span className="block h-full rounded-full bg-[#b98a4f]" style={{ width: `${progressPercent}%` }} /></span>
             {!clinic.isActive ? <Button asChild className="mt-4 w-full rounded-xl"><Link href={`/admin/clinics/${encodeURIComponent(clinic.id)}/setup`}>Continuar configuración <ArrowUpRight className="ml-2 h-4 w-4" /></Link></Button> : null}
           </div>
+        </div>
+      </section>
+
+      <section id="enlaces" className="scroll-mt-6 space-y-4">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#a47845]">Enlaces públicos</p>
+          <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight">Enlaces y códigos QR</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#806d63]">Para preparar folletos y material de marketing del centro: copia el enlace o descarga el código QR como imagen (PNG) o como hoja lista para imprimir (PDF).</p>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ClinicLinkQrCard target="signup" title="Registro de clientes" url={signupUrl} notice={linkNotices.signup} />
+          <ClinicLinkQrCard target="club" title="Catálogo de premios" url={clubUrl} notice={linkNotices.club} />
         </div>
       </section>
 

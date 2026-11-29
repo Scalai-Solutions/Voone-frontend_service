@@ -8,7 +8,17 @@ export type QrTarget = "signup" | "club";
 /** What each code is for: the wording on screen, the printed sheet and the file name. */
 export const QR_TARGETS: Record<
   QrTarget,
-  { tab: string; eyebrow: string; title: string; hint: string; sheetTitle: string; sheetHint: string; file: string }
+  {
+    tab: string;
+    eyebrow: string;
+    title: string;
+    hint: string;
+    sheetTitle: string;
+    sheetHint: string;
+    file: string;
+    /** The bare code as an image, for a designer to place on a flyer. */
+    pngFile: string;
+  }
 > = {
   signup: {
     tab: "Alta de clientes",
@@ -18,6 +28,7 @@ export const QR_TARGETS: Record<
     sheetTitle: "Código QR de alta",
     sheetHint: "Escanea este código para registrarte y añadir tu pase Wallet.",
     file: "qr-alta-clientes.pdf",
+    pngFile: "qr-alta-clientes.png",
   },
   club: {
     tab: "Ventajas del club",
@@ -27,10 +38,11 @@ export const QR_TARGETS: Record<
     sheetTitle: "Descubre tus ventajas",
     sheetHint: "Escanea este código para ver tus niveles, tus premios y todo lo que ganas al recomendarnos.",
     file: "qr-ventajas-club.pdf",
+    pngFile: "qr-ventajas-club.png",
   },
 };
 
-const qrPng = async (svg: SVGSVGElement): Promise<string> => {
+const qrPng = async (svg: SVGSVGElement, size = 720): Promise<string> => {
   const source = new XMLSerializer().serializeToString(svg);
   const svgUrl = URL.createObjectURL(new Blob([source], { type: "image/svg+xml;charset=utf-8" }));
 
@@ -41,8 +53,8 @@ const qrPng = async (svg: SVGSVGElement): Promise<string> => {
     await image.decode();
 
     const canvas = document.createElement("canvas");
-    canvas.width = 720;
-    canvas.height = 720;
+    canvas.width = size;
+    canvas.height = size;
     const context = canvas.getContext("2d");
 
     if (!context) throw new Error("El lienzo no está disponible");
@@ -89,4 +101,20 @@ export const downloadQrPdf = async (container: HTMLElement | null, target: QrTar
   pdf.setFontSize(10);
   pdf.text("Coloca este PDF en recepción para que los clientes se den de alta en segundos.", 105, 244, { align: "center" });
   pdf.save(text.file);
+};
+
+/** Pixels on a side of the flyer image: sharp when printed at 10 cm and beyond (about 500 dpi). */
+const FLYER_PNG_SIZE = 2000;
+
+/** Saves the bare QR code as a large PNG with a white ground, for marketing material and flyers. */
+export const downloadQrPng = async (container: HTMLElement | null, target: QrTarget): Promise<void> => {
+  const svg = container?.querySelector("svg");
+
+  if (!svg) return;
+
+  const link = document.createElement("a");
+
+  link.href = await qrPng(svg, FLYER_PNG_SIZE);
+  link.download = QR_TARGETS[target].pngFile;
+  link.click();
 };

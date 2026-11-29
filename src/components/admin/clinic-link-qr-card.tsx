@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Check, Copy, Download, ExternalLink } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, ImageDown } from "lucide-react";
 
 import { QrCode } from "@/components/shared/qr-code";
 import { Button } from "@/components/ui/button";
-import { downloadQrPdf, QR_TARGETS, type QrTarget } from "@/lib/qr-pdf";
+import { downloadQrPdf, downloadQrPng, QR_TARGETS, type QrTarget } from "@/lib/qr-pdf";
 
 /**
  * One of a clinic's public links, with its QR always on screen: the admin's analytics page
@@ -53,7 +53,7 @@ export function ClinicLinkQrCard({
       </div>
       <p className="mt-4 break-all rounded-2xl bg-[#fffaf6] px-4 py-3 text-center text-xs text-[#806d63]">{url}</p>
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-3">
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Button type="button" variant="outline" className="rounded-xl" onClick={() => void copy()}>
           {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
           {copied ? "Copiado" : "Copiar enlace"}
@@ -63,7 +63,10 @@ export function ClinicLinkQrCard({
             <ExternalLink className="mr-2 h-4 w-4" /> Abrir
           </a>
         </Button>
-        <Button type="button" className="rounded-xl bg-[#2d211e] text-white hover:bg-[#44322d]" onClick={() => void downloadQrPdf(qrRef.current, target, url)}>
+        <Button type="button" variant="outline" className="rounded-xl" onClick={() => void downloadQrPng(qrRef.current, target)} title="Imagen grande del código, para folletos y material de marketing">
+          <ImageDown className="mr-2 h-4 w-4" /> PNG
+        </Button>
+        <Button type="button" className="rounded-xl bg-[#2d211e] text-white hover:bg-[#44322d]" onClick={() => void downloadQrPdf(qrRef.current, target, url)} title="Hoja A4 lista para imprimir en recepción">
           <Download className="mr-2 h-4 w-4" /> PDF
         </Button>
       </div>
