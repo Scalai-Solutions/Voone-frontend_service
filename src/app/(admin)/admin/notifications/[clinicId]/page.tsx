@@ -19,9 +19,11 @@ import { cn } from "@/lib/utils";
 
 type Tab = "informacion" | "ajustes";
 
+// "Comunicaciones" is where an admin edits the clinic's automated messages and sends manual ones; the
+// id stays "ajustes" because that is what links and bookmarks already carry in ?tab=.
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "informacion", label: "Información" },
-  { id: "ajustes", label: "Ajustes" },
+  { id: "informacion", label: "Informe de envíos" },
+  { id: "ajustes", label: "Comunicaciones" },
 ];
 
 /** A clinic that no longer exists sends the admin back to the list. */
@@ -179,8 +181,8 @@ function BirthdayRow({ candidate }: { candidate: BirthdayCandidate }) {
 }
 
 /**
- * One clinic in the Notification Manager. "Información" is the read-only report; "Ajustes" is the
- * clinic dashboard's own Comunicaciones screen, so an admin can change the clinic's automations
+ * One clinic in Communications. "Informe de envíos" is the read-only report; "Comunicaciones" (?tab=ajustes)
+ * is the clinic dashboard's own Comunicaciones screen, so an admin can change the clinic's automations
  * and send manual messages on its behalf. The tab lives in the URL (?tab=ajustes), so it can be
  * linked to and survives a refresh.
  */
@@ -260,10 +262,10 @@ function ReportHeader({
         href="/admin/notifications"
         className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#8c7870] transition hover:text-[#2e2421]"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Notification Manager
+        <ArrowLeft className="h-3.5 w-3.5" /> Communications
       </Link>
       <PageHeader
-        eyebrow="Notification Manager"
+        eyebrow="Communications"
         title={report.name}
         description="Información: past sends, delivery outcomes and upcoming candidates. Ajustes: change this clinic's automations and send manual messages on its behalf."
       />
