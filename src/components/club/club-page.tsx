@@ -8,7 +8,7 @@ import {
   clubName,
   nextTierOf,
   numberLadder,
-  recurringText,
+  recurringStep,
   referralHeading,
   styleOfTier,
   tierPosition,
@@ -78,6 +78,8 @@ export function ClubPage({ clinic, club }: { clinic: PublicClinic; club: PublicC
   const tier = tiers[tierIndex] ?? tiers[0];
   const tierStyle = styleOfTier(tier.key);
   const groups = numberLadder(club.ladder);
+  const finalTier = tiers[tiers.length - 1];
+  const recurring = recurringStep(groups, club.recurring);
 
   const reveal = (id: SectionId, target: HTMLElement | null) => {
     // The sections above fold as this one opens, so a title scrolled out of view is brought back.
@@ -169,7 +171,7 @@ export function ClubPage({ clinic, club }: { clinic: PublicClinic; club: PublicC
               Cuidarte tiene <em>premio</em>
             </h1>
             <p className="lead">
-              Descubre tus ventajas en cada nivel, los premios que te esperan visita a visita y todo
+              Descubre las ventajas de cada nivel, los premios que puedes desbloquear con tus puntos y
               lo que ganas al recomendarnos.
             </p>
           </div>
@@ -183,7 +185,8 @@ export function ClubPage({ clinic, club }: { clinic: PublicClinic; club: PublicC
               <div className="wrap">
                 <div className="sec-head">
                   <p className="lead">
-                    Subes de nivel con tus visitas. Cada nivel mantiene lo anterior y añade más.
+                    Cuantos más puntos acumulas, más avanzas. Cada subida de nivel desbloquea ventajas
+                    adicionales.
                   </p>
                 </div>
                 <div className="tabs" role="tablist" aria-label="Niveles" onKeyDown={onTabKey}>
@@ -276,7 +279,8 @@ export function ClubPage({ clinic, club }: { clinic: PublicClinic; club: PublicC
               <div className="wrap">
                 <div className="sec-head">
                   <p className="lead">
-                    Los premios llegan en este orden con tus visitas. Desliza para verlos todos.
+                    Acumula puntos para desbloquear premios, además de las ventajas de tu nivel. Desliza
+                    para descubrirlos.
                   </p>
                 </div>
                 <div className="rail-head">
@@ -368,14 +372,36 @@ export function ClubPage({ clinic, club }: { clinic: PublicClinic; club: PublicC
                     ) : null,
                   ];
                 })}
+                {recurring && finalTier ? (
+                  <article
+                    className="v"
+                    key="recurring"
+                    data-tier={finalTier.key}
+                    style={cssVars({ "--fin": styleOfTier(finalTier.key).fin })}
+                  >
+                    <div className="body">
+                      <div className="meta">
+                        <span>
+                          <i />
+                          {finalTier.label}
+                        </span>
+                        <span>{recurring.position}</span>
+                      </div>
+                      <div className="step">{recurring.number}</div>
+                      <h3>{recurring.title}</h3>
+                      <p>{recurring.detail}</p>
+                    </div>
+                    <div className="stub">
+                      <span>{recurring.label}</span>
+                      <strong>{recurring.mark}</strong>
+                    </div>
+                  </article>
+                ) : null}
               </div>
               <div className="wrap">
                 <div className="progress">
                   <span style={{ transform: `scaleX(${railProgress})` }} />
                 </div>
-                {club.recurring.every > 0 && club.recurring.name ? (
-                  <p className="note rail-note">{recurringText(club.recurring)}</p>
-                ) : null}
               </div>
             </section>
           </Accordion>
@@ -387,26 +413,27 @@ export function ClubPage({ clinic, club }: { clinic: PublicClinic; club: PublicC
               <div className="wrap">
                 <div className="sec-head">
                   <p className="lead">
-                    Cada persona que se une al club gracias a ti cuenta como una recomendación.
+                    Comparte tu código con amigos y familiares. Cuando se unan al club y realicen su
+                    primer tratamiento de pago, sumarás una recomendación.
                   </p>
                 </div>
                 <ol className="flow">
                   <li>
                     <span className="who you">Tú</span>
-                    <b>Recomiendas {clinic.name}</b>
-                    <p>A quien quieras: familia, amistades, compañeros.</p>
+                    <b>Recomienda {clinic.name}</b>
+                    <p>Invita a quien quieras: familiares, amigos o compañeros.</p>
                   </li>
                   <li>
                     <span className="who" style={{ font: "500 16px/1 var(--sans)" }}>
                       +1
                     </span>
-                    <b>Se une con ventaja</b>
-                    <p>{welcomeText(clubName(programName), club.welcome)}</p>
+                    <b>¡Empiezan con ventaja!</b>
+                    <p>{welcomeText(club.welcomePoints)}</p>
                   </li>
                   <li>
                     <span className="who you">Tú</span>
-                    <b>Sumas una recomendación</b>
-                    <p>En cuanto hace su primer tratamiento de pago.</p>
+                    <b>¡Tú también ganas!</b>
+                    <p>Cuando realicen su primer tratamiento de pago, sumarás una recomendación.</p>
                     <span className="tag">+1 recomendación</span>
                   </li>
                 </ol>
@@ -424,9 +451,6 @@ export function ClubPage({ clinic, club }: { clinic: PublicClinic; club: PublicC
                     </li>
                   ))}
                 </ol>
-                <p className="note">
-                  Los premios se acumulan: cada escalón de recomendaciones mantiene los anteriores.
-                </p>
               </div>
             </section>
           </Accordion>
