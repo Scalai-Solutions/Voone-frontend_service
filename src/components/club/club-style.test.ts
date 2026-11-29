@@ -6,7 +6,7 @@ import {
   clubName,
   nextTierOf,
   numberLadder,
-  recurringText,
+  recurringStep,
   referralHeading,
   styleOfTier,
   tierPosition,
@@ -69,12 +69,30 @@ describe("club style", () => {
     assert.equal(clubName("Clubbing"), "Club Clubbing");
   });
 
-  it("describes the welcome progress and the recurring reward", () => {
-    assert.equal(welcomeText("Club Privé", 30), "Entra a Club Privé con 30 € de progreso ya conseguidos.");
-    assert.equal(welcomeText("Club Privé", 0), "Entra a Club Privé desde el primer día.");
+  it("tells a referred client the head start in points, and says so plainly when there is none", () => {
     assert.equal(
-      recurringText({ every: 192, name: "láser lipolítico" }),
-      "Después del último nivel, láser lipolítico por cada 192 € que pagues.",
+      welcomeText(150),
+      "Al registrarse con tu código, reciben 150 puntos de bienvenida. ¡Un paso más cerca de su primera recompensa!",
     );
+    assert.equal(welcomeText(0), "Al registrarse con tu código, empiezan desde el primer día.");
+  });
+
+  it("makes the recurring reward one more step, numbered after the ladder", () => {
+    const step = (title: string) => ({ title, detail: "", label: "Regalo", mark: null });
+    const groups = numberLadder([
+      { tierKey: "bronce", tierLabel: "Bronce", steps: [step("a"), step("b")] },
+      { tierKey: "plata", tierLabel: "Plata", steps: [step("c")] },
+    ]);
+
+    assert.deepEqual(recurringStep(groups, { every: 360, name: "Masaje Facial" }), {
+      number: "04",
+      title: "Masaje Facial",
+      detail: "Por cada 360 € que pagues.",
+      label: "Se repite",
+      mark: "360 €",
+      position: "Recurrente",
+    });
+    assert.equal(recurringStep(groups, { every: 0, name: "Masaje Facial" }), null);
+    assert.equal(recurringStep(groups, { every: 360, name: "" }), null);
   });
 });

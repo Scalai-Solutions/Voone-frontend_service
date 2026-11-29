@@ -1642,6 +1642,8 @@ export interface PublicClub {
   recurring: { every: number; name: string };
   referrals: Array<{ n: number; name: string }>;
   welcome: number;
+  /** The same head start in points, the unit the card shows. */
+  welcomePoints: number;
 }
 
 /** The club page's data. A 404 means no such clinic, or one with no live programme yet. */

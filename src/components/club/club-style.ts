@@ -91,12 +91,27 @@ export const clubName = (programName: string): string => {
   return /^club\b/i.test(name) ? name : `Club ${name}`;
 };
 
-/** What the referred client starts with, as a sentence. */
-export const welcomeText = (programName: string, welcome: number): string =>
-  welcome > 0
-    ? `Entra a ${programName} con ${welcome} € de progreso ya conseguidos.`
-    : `Entra a ${programName} desde el primer día.`;
+/** What a referred client is told they start with, in the points their card counts. */
+export const welcomeText = (points: number): string =>
+  points > 0
+    ? `Al registrarse con tu código, reciben ${points.toLocaleString("es-ES")} puntos de bienvenida. ¡Un paso más cerca de su primera recompensa!`
+    : "Al registrarse con tu código, empiezan desde el primer día.";
 
-/** The reward that repeats after the last tier. */
-export const recurringText = (recurring: { every: number; name: string }): string =>
-  `Después del último nivel, ${recurring.name} por cada ${recurring.every} € que pagues.`;
+/**
+ * The reward that repeats after the last tier, as one more step of the prize rail rather than a
+ * line of text, numbered after the steps before it. Null when the programme has no such reward.
+ */
+export const recurringStep = (
+  groups: NumberedGroup[],
+  recurring: { every: number; name: string },
+): NumberedStep | null =>
+  recurring.every > 0 && recurring.name
+    ? {
+        number: String(groups.reduce((sum, group) => sum + group.steps.length, 0) + 1).padStart(2, "0"),
+        title: recurring.name,
+        detail: `Por cada ${recurring.every} € que pagues.`,
+        label: "Se repite",
+        mark: `${recurring.every} €`,
+        position: "Recurrente",
+      }
+    : null;
