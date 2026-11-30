@@ -27,9 +27,9 @@ export default async function NotificationManagerPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Notifications"
-        title="Notification Manager"
-        description="Automated birthday and bono-reminder wallet notifications: clinic settings, past sends with delivery outcomes, and upcoming candidates."
+        eyebrow="Communications"
+        title="Communications"
+        description="Open a clinic to edit its automated messages (content and timing) and send manual ones on its behalf, or to see its past sends with delivery outcomes and upcoming candidates."
       />
 
       <section className="grid gap-4 lg:grid-cols-4">
