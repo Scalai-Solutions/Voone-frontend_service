@@ -13,6 +13,7 @@ import {
 } from "@/lib/admin-api";
 import { ApiError } from "@/lib/api-client";
 import { getClinicClubUrl, getClinicSignupUrl } from "@/lib/app-url";
+import { clinicLinkNotices } from "@/lib/clinic-link-notices";
 import {
   formatMoneySpentTotal,
   formatPointsIssuedThisMonth,
@@ -57,8 +58,7 @@ export default async function ClinicAnalyticsPage({ params }: PageProps<"/admin/
   const topClients = topClientRows(overview);
   const topClientsAvailable = Array.isArray(overview?.topClientsThisMonth);
   const monthLabel = monthNameEs(metrics?.monthKey ?? monthKeyIn("Europe/Madrid")) ?? "Este mes";
-  const inactiveNotice = clinic.isActive ? null : "El centro aún no está activo: el enlace no funcionará hasta activarlo.";
-  const clubNotice = inactiveNotice ?? (programs && !activeProgram ? "Sin programa activo: la página del club no se mostrará hasta publicar uno." : null);
+  const linkNotices = clinicLinkNotices(clinic.isActive, programs ?? null);
   const back = { href: `/admin/clinics/${encodeURIComponent(clinic.id)}`, label: "Volver al centro" };
 
   return (
@@ -73,8 +73,8 @@ export default async function ClinicAnalyticsPage({ params }: PageProps<"/admin/
       <section className="space-y-4">
         <SectionTitle eyebrow="Enlaces públicos" title="Enlaces y códigos QR" />
         <div className="grid gap-4 lg:grid-cols-2">
-          <ClinicLinkQrCard target="signup" title="Registro de clientes" url={signupUrl} notice={inactiveNotice} />
-          <ClinicLinkQrCard target="club" title="Catálogo de premios" url={clubUrl} notice={clubNotice} />
+          <ClinicLinkQrCard target="signup" title="Registro de clientes" url={signupUrl} notice={linkNotices.signup} />
+          <ClinicLinkQrCard target="club" title="Catálogo de premios" url={clubUrl} notice={linkNotices.club} />
         </div>
       </section>
 
