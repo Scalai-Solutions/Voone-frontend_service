@@ -12,6 +12,7 @@ import type {
   OnboardingAnswers,
   OnboardingEstimates,
 } from "@/lib/onboarding-api";
+import { DEFAULT_FIRST_MILESTONE, FIRST_MILESTONE_CHOICES, asksFirstMilestone } from "./generator";
 import { cn } from "@/lib/utils";
 import { formatEuros } from "@/lib/euros";
 
@@ -111,7 +112,9 @@ export function QuestionsStep({
     <div className="grid max-w-3xl gap-8">
       <div className="grid gap-8">
         <div>
-          <h3 className="font-serif text-2xl font-semibold">Seis preguntas</h3>
+          <h3 className="font-serif text-2xl font-semibold">
+            {asksFirstMilestone(estimates) ? "Siete preguntas" : "Seis preguntas"}
+          </h3>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             Ya hemos estimado el ticket y la frecuencia a partir del catálogo. Confirma o cambia lo
             que no encaje.
@@ -237,6 +240,25 @@ export function QuestionsStep({
             options={MEMBERS}
           />
         </Question>
+
+        {asksFirstMilestone(estimates) ? (
+          <Question
+            number={7}
+            title="¿Cuándo llega el primer premio?"
+            note="Se mide en visitas desde el alta. Lo habitual es a 1,25 visitas; si el centro prefiere premiar ya en la primera, elige 1. Después se puede cambiar creando un borrador nuevo."
+          >
+            <Options
+              label="Primer premio"
+              value={String(answers.firstMilestoneVisits ?? DEFAULT_FIRST_MILESTONE)}
+              onSelect={(id) => set("firstMilestoneVisits", Number(id) as 1 | 1.25)}
+              options={FIRST_MILESTONE_CHOICES.map((choice) => ({
+                id: String(choice.value),
+                label: choice.label,
+                badge: choice.value === DEFAULT_FIRST_MILESTONE ? "Por defecto" : undefined,
+              }))}
+            />
+          </Question>
+        ) : null}
 
         <div className="flex items-center justify-between gap-3 border-t border-border pt-5">
           <Button type="button" variant="outline" onClick={onBack}>

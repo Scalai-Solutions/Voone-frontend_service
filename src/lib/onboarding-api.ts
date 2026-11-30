@@ -108,6 +108,12 @@ export interface OnboardingAnswers {
   investment: Investment;
   occupancy: Occupancy;
   members?: MembersBucket;
+  /**
+   * New generator only (the tier algorithm): how many visits in the first Bronce reward sits, 1 or
+   * 1.25 (the default). Sent with the answers when making a draft, but it is an option and not an
+   * answer, so the backend never stores it among them.
+   */
+  firstMilestoneVisits?: 1 | 1.25;
 }
 
 export interface OnboardingEstimates {
@@ -124,6 +130,11 @@ export interface OnboardingEstimates {
   };
   ticketBuckets: Array<{ id: string; label: string; value: number }>;
   freqBuckets: Array<{ id: string; label: string }>;
+  /**
+   * The engine a new draft would be made with: the live programme's if the clinic has one,
+   * otherwise the configured one. "v2" is the tier algorithm. Absent from an older backend.
+   */
+  generator?: "v1" | "v2";
   /** Rows the engine could not file, which the centre must categorise. */
   unclassified: Array<{ externalId: string; name: string }>;
 }
@@ -272,6 +283,22 @@ export interface PresentedProgram {
    * publishing and are never shown as a problem. Absent from an older backend.
    */
   notes?: string[];
+  /**
+   * Admin responses only. Which engine made the programme ("v2" is the tier algorithm; absent from
+   * an older backend, which is the old engine). A "v2" programme's shape is the algorithm's: the
+   * screen withholds the controls that would change it and shows the steps with no gift yet.
+   */
+  generator?: "v1" | "v2";
+  /** "v2" only: how it was built. */
+  algorithm?: {
+    version: string;
+    frequency: string;
+    firstMilestoneVisits: 1 | 1.25;
+  };
+  /** "v2" only: milestone numbers of rewards with no gift chosen. Each blocks publishing. */
+  pendingMilestones?: number[];
+  /** "v2" only: the reward after Diamante has no gift chosen. Blocks publishing. */
+  recurringPending?: boolean;
 }
 
 export interface InternalBlock {

@@ -53,6 +53,7 @@ import {
   spendRangeLabel,
 } from "./reward-kinds";
 import { infoNotes, rewardValueLabel } from "./reward-value";
+import { isNewGenerator } from "./generator";
 import { offersSwap } from "./swap-offer";
 import {
   MAX_FREE_TEXT,
@@ -114,6 +115,20 @@ type CatalogItemOption = {
   category?: string | null;
   isProduct?: boolean;
 };
+
+/**
+ * What the programme being shown allows, for the components deep inside it. A programme the tier
+ * algorithm built (`locked`) keeps its shape, so the rows offer only what may change: the gift at
+ * a reward, and the steps with no gift yet (`pending`, and the reward after Diamante).
+ */
+const ProgramModeContext = React.createContext<{
+  locked: boolean;
+  pending: number[];
+  recurringPending: boolean;
+}>({ locked: false, pending: [], recurringPending: false });
+
+/** The reward kinds a locked programme's rewards can take: only items from the catalogue. */
+const ITEM_KINDS: readonly RewardKind[] = ["tratamiento", "producto"];
 
 export function ProgramView({
   program,
@@ -178,7 +193,15 @@ export function ProgramView({
 
   const notes = infoNotes(program);
 
-  return (
+  // A programme the tier algorithm built keeps its shape: nothing that would add or remove a step,
+  // or move a threshold or the Diamante cycle, is offered. (The backend refuses them as well.)
+  const locked = isNewGenerator(program);
+  const setThreshold = locked ? undefined : onSetThreshold;
+  const addMilestone = locked ? undefined : onAddMilestone;
+  const removeMilestone = locked ? undefined : onRemoveMilestone;
+  const setRecurringEvery = locked ? undefined : onSetRecurringEvery;
+
+  const content = (
     <div className="grid gap-8">
       {program.review.length > 0 ? (
         <div
@@ -226,13 +249,11 @@ export function ProgramView({
 
       {texts ? (
         <p className="rounded-lg bg-secondary/60 p-3 text-sm text-muted-foreground">
-          Puedes cambiar los textos de los premios, las ventajas y los premios
-          por referido con el lápiz. En cada premio, «Cambiar» elige qué se
-          regala, el lápiz junto al importe cambia el gasto con el que se
-          consigue (también el de cada subida de nivel) y la papelera lo quita;
-          «Añadir» suma un premio al nivel. Los cambios en los textos se aplican
-          a los premios que se emitan a partir de la publicación; los ya
-          emitidos conservan su texto.
+          {locked
+            ? "Este programa sigue el algoritmo de Voone: los niveles, los umbrales y las ventajas no se pueden mover. Puedes cambiar los textos con el lápiz y, en cada premio, «Cambiar» elige qué se regala. Los premios sin regalo hay que elegirlos antes de activar el programa. "
+            : "Puedes cambiar los textos de los premios, las ventajas y los premios por referido con el lápiz. En cada premio, «Cambiar» elige qué se regala, el lápiz junto al importe cambia el gasto con el que se consigue (también el de cada subida de nivel) y la papelera lo quita; «Añadir» suma un premio al nivel. "}
+          Los cambios en los textos se aplican a los premios que se emitan a
+          partir de la publicación; los ya emitidos conservan su texto.
         </p>
       ) : null}
 
@@ -311,9 +332,9 @@ export function ProgramView({
             tier={tier}
             milestones={milestones}
             onSwap={onSwap}
-            onSetThreshold={onSetThreshold}
-            onAddMilestone={onAddMilestone}
-            onRemoveMilestone={onRemoveMilestone}
+            onSetThreshold={setThreshold}
+            onAddMilestone={addMilestone}
+            onRemoveMilestone={removeMilestone}
             texts={texts}
             catalogItems={catalogItems}
           />
@@ -322,7 +343,7 @@ export function ProgramView({
         <RecurringReward
           recurring={program.recurring}
           onSwap={onSwapRecurring}
-          onSetEvery={onSetRecurringEvery}
+          onSetEvery={setRecurringEvery}
           texts={texts}
           catalogItems={catalogItems}
         />
@@ -395,6 +416,18 @@ export function ProgramView({
         </p>
       </section>
     </div>
+  );
+
+  return (
+    <ProgramModeContext.Provider
+      value={{
+        locked,
+        pending: program.pendingMilestones ?? [],
+        recurringPending: program.recurringPending ?? false,
+      }}
+    >
+      {content}
+    </ProgramModeContext.Provider>
   );
 }
 
@@ -576,6 +609,7 @@ function TierBenefitsDialog({
   onSave: (change: TierRulesChange) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const mode = React.useContext(ProgramModeContext);
   const [draft] = React.useState(() => dialogDraft(tier, rules));
   const [multiplier, setMultiplier] = React.useState(draft.multiplier);
   const [discount, setDiscount] = React.useState(draft.discount);
@@ -803,7 +837,14 @@ function TierBenefitsDialog({
             hint="Cuánto progreso suma cada euro gastado. ×1 es sin multiplicador."
             note={hidden("mult")}
           >
-            {valueInput(multiplier, setMultiplier, "×", "Multiplicador de puntos")}
+            {mode.locked ? (
+              <p className="flex items-baseline gap-1.5">
+                <span className="font-serif text-3xl font-semibold">{`× ${multiplier}`}</span>
+                <span className="text-xs text-muted-foreground">Lo fija el algoritmo de Voone.</span>
+              </p>
+            ) : (
+              valueInput(multiplier, setMultiplier, "×", "Multiplicador de puntos")
+            )}
           </DialogSection>
 
           <DialogSection
@@ -1326,6 +1367,7 @@ function RecurringReward({
   const [everyText, setEveryText] = React.useState("");
   const [everyBusy, setEveryBusy] = React.useState(false);
   const [everyProblem, setEveryProblem] = React.useState<string | null>(null);
+  const mode = React.useContext(ProgramModeContext);
   const kind = rewardKindOf(recurring);
   const KindIcon = REWARD_ICON[kind];
 
@@ -1409,6 +1451,13 @@ function RecurringReward({
                 </Button>
               ) : null}
             </p>
+            {mode.recurringPending ? (
+              <p className="text-xs text-destructive">
+                <span>
+                  Elige el regalo de después de Diamante con «Cambiar»: sin él no se puede activar el programa.
+                </span>
+              </p>
+            ) : null}
             <p className="flex items-start gap-2">
               <KindIcon
                 aria-hidden
@@ -1495,6 +1544,7 @@ function RecurringReward({
           <RewardChoicePanel
             catalogItems={catalogItems}
             initialMode={kind}
+            kinds={mode.locked ? ITEM_KINDS : undefined}
             currentKind={recurring.kind ? kind : undefined}
             initialFreeName={kind === "libre" ? recurring.name : ""}
             busy={busy}
@@ -1530,6 +1580,9 @@ function MilestoneRow({
   const [spendBusy, setSpendBusy] = React.useState(false);
   const [spendProblem, setSpendProblem] = React.useState<string | null>(null);
 
+  const mode = React.useContext(ProgramModeContext);
+  // A reward of a programme the tier algorithm built that has no gift yet.
+  const pendingRow = mode.pending.includes(milestone.n);
   const reward = milestone.reward;
   const kind = rewardKindOf(reward);
   const valueLabel = reward ? rewardValueLabel(milestone) : null;
@@ -1753,6 +1806,8 @@ function MilestoneRow({
                   build={(text) => perkNameEdit(milestone.n, text ?? "")}
                   editing={texts}
                 />
+              ) : pendingRow ? (
+                <span className="text-destructive">Sin regalo elegido</span>
               ) : null}
             </p>
             {reward ? (
@@ -1783,6 +1838,12 @@ function MilestoneRow({
                   editing={texts}
                 />
               </p>
+            ) : pendingRow ? (
+              <p className="text-xs leading-5 text-destructive">
+                <span>
+                  Este puesto aún no tiene regalo. Elige uno de tu catálogo con «Cambiar»: sin él no se puede activar el programa.
+                </span>
+              </p>
             ) : null}
           </div>
         </div>
@@ -1796,6 +1857,8 @@ function MilestoneRow({
             hasReward: Boolean(reward),
             hasPerk: Boolean(milestone.perk),
             canSwap: Boolean(onSwap),
+            locked: mode.locked,
+            pending: pendingRow,
           }) ? (
             <Button
               type="button"
@@ -1831,6 +1894,7 @@ function MilestoneRow({
           <RewardChoicePanel
             catalogItems={catalogItems}
             initialMode={initialMode}
+            kinds={mode.locked ? ITEM_KINDS : undefined}
             currentKind={reward ? kind : undefined}
             initialFreeName={kind === "libre" && reward ? reward.name : ""}
             busy={busy}
