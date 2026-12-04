@@ -2,6 +2,7 @@ import {
   ClinicDashboardShell,
   type ClinicShellNavItem,
 } from "@/components/dashboard/clinic-dashboard-shell";
+import { BillingBanner } from "@/components/billing/billing-banner";
 import { AccessPanel } from "@/components/shared/app-shell";
 import { TourProvider } from "@/features/tour/tour-provider";
 import {
@@ -13,6 +14,7 @@ import {
   type Role,
 } from "@/lib/auth";
 import { changeRequestRole } from "@/lib/change-request-guard";
+import { getClinicBilling } from "@/lib/billing-server";
 import { getCurrentStaffClinic } from "@/lib/current-clinic";
 
 const navItems: Array<
@@ -72,6 +74,7 @@ export default async function DashboardLayout({
   }
 
   const clinic = await getCurrentStaffClinic();
+  const billing = await getClinicBilling(session.clinicId);
   const visibleNavItems = navItems.filter(
     (item) =>
       hasRole(session, item.roles) &&
@@ -93,6 +96,7 @@ export default async function DashboardLayout({
         clinicName={clinic.name}
         navItems={visibleNavItems}
       >
+        <BillingBanner view={billing} canManage={session.role === "owner"} />
         {children}
       </ClinicDashboardShell>
     </TourProvider>

@@ -1654,6 +1654,19 @@ export async function getPublicClub(slug: string) {
 }
 
 /**
+ * The Stripe checkout for a payment link. The token is the credential and the answer is only a URL;
+ * an unknown, expired or used link is a 404 and a clinic that already pays is a 409.
+ */
+export async function getBillingCheckoutUrl(
+  token: string,
+  interval: "month" | "year",
+): Promise<{ url: string }> {
+  return apiFetch<{ url: string }>(
+    `/v1/billing/invites/${encodeURIComponent(token)}?interval=${interval}`,
+  );
+}
+
+/**
  * Registers a member of a clinic.
  *
  * Idempotent per clinic: submitting a number that is already a member returns the same
