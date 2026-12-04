@@ -100,7 +100,13 @@ export function ClinicBillingPanel({
       </dl>
 
       <div className="mt-5 space-y-3">
-        {view.status !== "ACTIVE" ? (
+        {view.status === "PAST_DUE" ? (
+          <p className="text-sm text-[#806d63]">
+            Este centro ya tiene una suscripción con un pago fallido. No hace falta un enlace nuevo: debe actualizar su método de pago desde «Gestionar facturación» en su panel.
+          </p>
+        ) : null}
+
+        {view.status === "NONE" || view.status === "CANCELED" ? (
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" className="rounded-full" disabled={busy} onClick={() => void createLink()}>
               Enviar enlace de pago
@@ -113,7 +119,7 @@ export function ClinicBillingPanel({
 
         {link ? <CopyLinkRow label="Enlace de pago" value={link} /> : null}
 
-        {hasLiveProgramme && view.status !== "ACTIVE" ? (
+        {hasLiveProgramme && view.status !== "ACTIVE" && view.status !== "PAST_DUE" ? (
           <div className="rounded-2xl border border-[#e4d8d1] bg-[#fffaf6]/86 p-4">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a47845]">Inicio de cobro</p>
             <p className="mt-1 text-xs text-[#806d63]">
