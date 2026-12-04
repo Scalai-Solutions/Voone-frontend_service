@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowUpRight, BarChart3, Building2, Gift, Mail, MapPin, MessageSquare, Sparkles, Target, Users, WalletCards } from "lucide-react";
 
 import { ClinicAccountActions, ClinicCredentialsActions } from "@/components/admin/clinic-account-actions";
+import { ClinicBillingPanel } from "@/components/admin/clinic-billing-panel";
 import { ClinicLinkQrCard } from "@/components/admin/clinic-link-qr-card";
 import { BillingStep } from "@/components/admin/clinic-setup-flow";
 import { billingDraftFrom } from "@/components/billing/billing-fields";
@@ -14,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getAdminClinic, getAdminClinicOpenRequests, getAdminClinicPrograms } from "@/lib/admin-api";
 import { getClinicClubUrl, getClinicSignupUrl } from "@/lib/app-url";
+import { getAdminClinicBilling } from "@/lib/billing-server";
 import { clinicLinkNotices } from "@/lib/clinic-link-notices";
 import { ApiError, type MilestoneRewardsInput } from "@/lib/api-client";
 
@@ -29,7 +31,7 @@ export default async function ClinicDetailPage({ params }: PageProps<"/admin/cli
 
     throw error;
   });
-  const [programs, openRequests] = await Promise.all([getAdminClinicPrograms(clinic.id), getAdminClinicOpenRequests(clinic.id)]);
+  const [programs, openRequests, billing] = await Promise.all([getAdminClinicPrograms(clinic.id), getAdminClinicOpenRequests(clinic.id), getAdminClinicBilling(clinic.id)]);
   const activeProgram = programs.find((program) => program.status === "ACTIVO");
   const draftProgram = programs.find((program) => program.status === "BORRADOR");
   const programActionLabel = activeProgram ? "Ver programa activo" : draftProgram ? "Continuar programa" : "Configurar programa";
@@ -207,6 +209,7 @@ export default async function ClinicDetailPage({ params }: PageProps<"/admin/cli
           </div>
           <Button asChild variant="outline" className="rounded-full"><Link href={`/admin/clinics/${encodeURIComponent(clinic.id)}/requests`}>Ver solicitudes <ArrowUpRight className="ml-2 h-4 w-4" /></Link></Button>
         </div>
+        <ClinicBillingPanel clinicId={clinic.id} view={billing} hasLiveProgramme={Boolean(activeProgram)} />
         <BillingStep clinicId={clinic.id} initial={billingDraftFrom(clinic)} />
         <SetupPanel icon={WalletCards} title="Tratamientos" description="Catálogo de tratamientos del panel del centro y configuración de puntos.">
           <TreatmentsPreview treatments={clinic.treatments ?? []} />
