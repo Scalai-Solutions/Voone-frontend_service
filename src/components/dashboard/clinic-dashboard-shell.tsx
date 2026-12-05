@@ -4,7 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bell, ClipboardList, LayoutDashboard, ScanLine, Settings, Users, WalletCards, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, ClipboardList, LayoutDashboard, ScanLine, Settings, Star, Users, WalletCards, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import type { VooneSession } from "@/lib/auth-shared";
 import { changeRequestRole } from "@/lib/change-request-guard";
 
-export type ClinicShellIcon = "overview" | "templates" | "members" | "scan" | "engage" | "settings";
+export type ClinicShellIcon = "overview" | "templates" | "members" | "scan" | "engage" | "reviews" | "settings";
 
 export interface ClinicShellNavItem {
   href: string;
@@ -30,6 +30,7 @@ const ICONS: Record<ClinicShellIcon, LucideIcon> = {
   members: Users,
   scan: ScanLine,
   engage: Bell,
+  reviews: Star,
   settings: Settings,
 };
 

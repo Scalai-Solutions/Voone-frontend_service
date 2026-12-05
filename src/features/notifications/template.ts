@@ -8,6 +8,7 @@ export const VARIABLE_LABELS: Record<string, string> = {
   first_name: "Nombre",
   clinic_name: "Centro",
   google_maps_link: "Enlace de reseñas",
+  feedback_link: "Enlace de valoración",
   referral_reward: "Premio por referido",
   birthday_gift: "Regalo",
   new_tier: "Nuevo nivel",
@@ -41,6 +42,8 @@ export const sampleValues = (
   clinic_name: clinicName,
   google_maps_link:
     clinic.googleReviewUrl ?? "https://g.page/r/tu-centro/review",
+  // Each client gets their own link to the rating page; this one only shows its length.
+  feedback_link: "https://voone.es/opina/Ab3xK9pQ2mZt",
   referral_reward: "una limpieza facial",
   birthday_gift: "un tratamiento de cortesía",
   new_tier: "Oro",

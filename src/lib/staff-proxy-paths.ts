@@ -23,6 +23,8 @@ const ALLOWED: string[][] = [
   ["clinics", "*", "notifications", "segment"],
   ["clinics", "*", "notification-settings"],
   ["clinics", "*", "geo-locations"],
+  // The rating page's ratings (Opiniones); same clinic and permission check as notifications.
+  ["clinics", "*", "review-feedback"],
   ["clinics", "*", "audiences"],
   ["clinics", "*", "audiences", "*"],
   ["clinics", "*", "users"],

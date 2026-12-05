@@ -520,6 +520,19 @@ export interface AutomationSetting {
   timing?: AutomationTiming;
 }
 
+/**
+ * The review request's opt-in rating page (/opina): the member gets their own link every N
+ * visits, and their stars send them on to Google (4-5) or the clinic's form (1-3).
+ */
+export interface RatingPageDefinition {
+  /** The copy that sends the member's link, offered when the clinic switches the page on. */
+  body: string;
+  /** The {variables} the copy may also use while the page is on. */
+  variables: string[];
+  /** "Send every N visits": the label, unit, range and default. */
+  everyVisits: Omit<TimingField, "key">;
+}
+
 export interface AutomationCatalogEntry {
   event: AutomationEvent;
   label: string;
@@ -531,12 +544,23 @@ export interface AutomationCatalogEntry {
   /** Thresholds the clinic may change; absent for events that have none. */
   timing?: TimingField[];
   defaults: AutomationSetting;
+  /** REVIEW_REQUEST only, and only from backends that have the rating page. */
+  ratingPage?: RatingPageDefinition;
 }
 
 export interface NotificationSettings {
   notifyOnCredit: NotifyOnCredit;
   marketingEnabled: boolean;
   googleReviewUrl: string | null;
+  /**
+   * The review request links to the rating page instead of straight to Google. Off until the
+   * clinic switches it on. These three are absent from backends that predate the page.
+   */
+  ratingPageEnabled?: boolean;
+  /** With the page on: ask after every this-many visits, until the member rates. */
+  ratingEveryVisits?: number;
+  /** The clinic's own form that 1-3 stars are sent on to. */
+  googleFormUrl?: string | null;
   automations: Record<AutomationEvent, AutomationSetting>;
 }
 
@@ -1074,6 +1098,37 @@ export function patchNotificationSettings(
   return staffProxyFetch<NotificationSettings>(
     `/clinics/${encodeURIComponent(clinicId)}/notification-settings`,
     { method: "PATCH", body: JSON.stringify(patch) },
+  );
+}
+
+/** One rating from the review request's rating page, as the clinic's Opiniones page lists it. */
+export interface ReviewFeedbackItem {
+  id: string;
+  memberId: string;
+  memberName: string;
+  /** When the visit that triggered the request happened; null if that visit was deleted. */
+  visitDate: string | null;
+  /** 1 to 5. */
+  rating: number;
+  ratedAt: string;
+  /** The page sent the client on to the clinic's Google reviews. */
+  googleClicked: boolean;
+  /** The page sent the client on to the clinic's own form. */
+  formClicked: boolean;
+}
+
+export interface ReviewFeedbackListResponse {
+  items: ReviewFeedbackItem[];
+  nextCursor: string | null;
+}
+
+/** The clinic's ratings, newest first, a page at a time. */
+export function getReviewFeedback(clinicId: string, cursor?: string | null) {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+
+  return staffProxyFetch<ReviewFeedbackListResponse>(
+    `/clinics/${encodeURIComponent(clinicId)}/review-feedback${query}`,
+    { method: "GET" },
   );
 }
 
@@ -1663,6 +1718,70 @@ export async function getBillingCheckoutUrl(
 ): Promise<{ url: string }> {
   return apiFetch<{ url: string }>(
     `/v1/billing/invites/${encodeURIComponent(token)}?interval=${interval}`,
+  );
+}
+
+// --- Public rating page (/opina/<token>) ----------------------------------------------------
+//
+// The review request's link. No login: the token in the link is the key, and it opens one
+// member's one request. Like the sign-up above, nothing here falls back to mock data.
+
+/** Where the stars lead: Google for 4-5, the clinic's form for 1-3, NONE if that link is unset. */
+export type FeedbackDestination = "GOOGLE" | "FORM" | "NONE";
+
+export interface RatingOutcome {
+  rating: number;
+  destination: FeedbackDestination;
+  /** The destination's link; null when the destination is NONE. */
+  url: string | null;
+  /** The clinic's Google link, offered after any rating (Google's policy). */
+  googleUrl: string | null;
+}
+
+export interface RatingPageData {
+  clinic: { name: string; logoUrl: string | null; color: string | null };
+  /** Set once the link was rated. */
+  outcome: RatingOutcome | null;
+}
+
+const reviewFeedbackPath = (token: string) =>
+  `/v1/review-feedback/${encodeURIComponent(token)}`;
+
+/** The page's data, read on the server. Throws ApiError(404) for an unknown link. */
+export async function getRatingPage(token: string) {
+  return apiFetch<RatingPageData>(reviewFeedbackPath(token), {
+    cache: "no-store",
+  });
+}
+
+/** Saves the stars (again, if the client changes them) and answers where they lead. */
+export async function submitRating(token: string, rating: number) {
+  return apiFetch<RatingOutcome>(`${reviewFeedbackPath(token)}/rating`, {
+    method: "POST",
+    body: JSON.stringify({ rating }),
+  });
+}
+
+/**
+ * Records that the page sent the client on to Google or the form. Sent as the page leaves, so it
+ * is a body-less beacon: a request with no JSON body needs no CORS preflight to get out in time.
+ * Best effort; losing one only leaves a "No" in the clinic's list.
+ */
+export function recordRatingClick(token: string, target: "google" | "form") {
+  const baseUrl = process.env.NEXT_PUBLIC_VOONE_API_URL;
+
+  if (!baseUrl) return;
+
+  const url = `${baseUrl.replace(/\/$/, "")}${reviewFeedbackPath(token)}/click/${target}`;
+
+  try {
+    if (navigator.sendBeacon?.(url)) return;
+  } catch {
+    // Some browsers refuse a beacon (size, policy); the fetch below covers them.
+  }
+
+  void fetch(url, { method: "POST", keepalive: true, mode: "no-cors" }).catch(
+    () => undefined,
   );
 }
 
