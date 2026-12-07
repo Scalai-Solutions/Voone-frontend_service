@@ -72,3 +72,13 @@ export const realClinicContext = (
     ? { clinicId: session.clinicId, clinicSlug: session.clinicSlug }
     : null;
 };
+
+/**
+ * The refusal of an action that acts on the REAL user, or on something outside the twin, from a
+ * test-mode session: 403 SANDBOX_ACTION_BLOCKED, the backend's own code and copy, so the UI shows
+ * one message whichever side refused. Null for a real session.
+ */
+export const sandboxActionRefusal = (session: VooneSession): Response | null =>
+  session.sandbox
+    ? Response.json({ code: "SANDBOX_ACTION_BLOCKED", message: "No disponible en modo prueba." }, { status: 403 })
+    : null;

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import type { VooneSession } from "./auth-shared.ts";
 import { SANDBOX_COOKIE_MAX_AGE_SECONDS, signSandboxCookie, verifySandboxCookie, type SandboxCookiePayload } from "./sandbox-cookie.ts";
-import { clinicScope, overlaySandbox, realClinicContext } from "./sandbox-session.ts";
+import { clinicScope, overlaySandbox, realClinicContext, sandboxActionRefusal } from "./sandbox-session.ts";
 import { staffHeaders } from "./staff-headers.ts";
 
 const SECRET = "test-nextauth-secret";
@@ -216,5 +216,23 @@ describe("staffHeaders with a clinic scope", () => {
       staffHeaders({ key: "k", scope: clinicScope(adminSession()), extra }),
       staffHeaders({ key: "k", extra }),
     );
+  });
+});
+
+describe("sandboxActionRefusal", () => {
+  it("refuses a sandbox session with 403 SANDBOX_ACTION_BLOCKED", async () => {
+    const response = sandboxActionRefusal({ ...realSession(), sandbox: true });
+
+    assert.ok(response);
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), {
+      code: "SANDBOX_ACTION_BLOCKED",
+      message: "No disponible en modo prueba.",
+    });
+  });
+
+  it("lets a real session through", () => {
+    assert.equal(sandboxActionRefusal(realSession()), null);
+    assert.equal(sandboxActionRefusal(realSession({ sandbox: false })), null);
   });
 });
