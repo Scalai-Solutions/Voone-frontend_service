@@ -1,13 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 
 /**
- * A small modal that asks before entering or resetting test mode. Rendered by the caller outside
- * any element with a backdrop filter (which would trap a fixed child), and closed with Escape or
- * the backdrop unless the action is running.
+ * A small modal that asks before entering or resetting test mode. Rendered into `document.body`
+ * through a portal, so it sits above the sticky header whichever element mounts it (the page
+ * content is its own stacking context, and an ancestor with a backdrop filter would trap a fixed
+ * child). It only mounts after a click, so `document` exists. Closed with Escape or the backdrop
+ * unless the action is running.
  */
 export function SandboxConfirmDialog({
   title,
@@ -40,7 +43,7 @@ export function SandboxConfirmDialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [busy, onCancel]);
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[90] flex items-center justify-center bg-[#1d1513]/70 p-5 backdrop-blur-sm"
       onPointerDown={(event) => {
@@ -59,6 +62,7 @@ export function SandboxConfirmDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -18,8 +18,11 @@ import { makeTestMember } from "@/lib/sandbox-ui";
  *
  * `nextNumber` is where the numbering starts (the members already there plus one); the component
  * never goes back below the last number it used, so two quick clicks cannot make the same member.
+ * Null means the count is not known yet: the button waits, because a repeated number would answer
+ * as the existing member (the backend answers a new member and an existing one identically) and
+ * look like a success that created nothing. A gap left by a deleted member can still repeat one.
  */
-export function TestMemberCreator({ nextNumber = 1 }: { nextNumber?: number }) {
+export function TestMemberCreator({ nextNumber }: { nextNumber: number | null }) {
   const lastUsed = React.useRef(0);
   const [issued, setIssued] = React.useState<StaffMemberPassResult | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -31,6 +34,8 @@ export function TestMemberCreator({ nextNumber = 1 }: { nextNumber?: number }) {
   });
 
   const create = () => {
+    if (nextNumber === null) return;
+
     const n = Math.max(nextNumber, lastUsed.current + 1);
 
     lastUsed.current = n;
@@ -47,7 +52,7 @@ export function TestMemberCreator({ nextNumber = 1 }: { nextNumber?: number }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" className="rounded-full bg-[#5b3fd1] px-5 py-3 text-white hover:bg-[#4a31b3]" disabled={mutation.isPending} onClick={create}>
+        <Button type="button" className="rounded-full bg-[#5b3fd1] px-5 py-3 text-white hover:bg-[#4a31b3]" disabled={mutation.isPending || nextNumber === null} onClick={create}>
           <FlaskConical className="mr-2 h-4 w-4" /> {mutation.isPending ? "Creando…" : "Crear miembro de prueba"}
         </Button>
         <p className="text-xs text-[#806d63]">Un cliente inventado, sin email real: sirve para probar tarjetas y puntos.</p>

@@ -191,7 +191,12 @@ export function MembersTable({ testMode = false }: { testMode?: boolean }) {
         </div>
       </div>
 
-      {testMode ? <TestMemberCreator nextNumber={(clinicTotal ?? 0) + 1} /> : null}
+      {testMode ? (() => {
+        // The tiers' total, or the list's own total when nothing filters it (the tiers call failed).
+        const known = clinicTotal ?? (filtered ? null : matching);
+
+        return <TestMemberCreator nextNumber={known === null ? null : known + 1} />;
+      })() : null}
 
       <div className="flex gap-2 border-b border-[#ded1c8]">
         <button onClick={() => setTab("personas")} className={cn("rounded-t-xl px-5 py-3 text-sm font-semibold", tab === "personas" ? "border-b-2 border-[#9e6740] text-[#75462f]" : "text-[#927e72]")}> 
