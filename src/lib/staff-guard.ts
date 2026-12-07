@@ -1,5 +1,7 @@
 import "server-only";
 
+import { headers } from "next/headers";
+
 import {
   changeRequestRole,
   gateServiceWrite,
@@ -13,6 +15,17 @@ import {
   type Permission,
   type VooneSession,
 } from "@/lib/auth";
+import { MODE_HEADER, modeRefusal } from "@/lib/sandbox-mode";
+
+/**
+ * The stale-tab check (ruling R11, see sandbox-mode.ts): a request whose `x-voone-mode` header
+ * says the page was rendered in the other mode than the session is now in is refused 409
+ * SANDBOX_MODE_CHANGED, and a malformed header 400 INVALID_MODE, before any other check. An
+ * absent header passes. Every clinic guard goes through `requireStaffSession`, and the admin
+ * guard calls this itself, so each request is checked exactly once.
+ */
+const checkPageMode = async (session: VooneSession | null): Promise<Response | null> =>
+  modeRefusal((await headers()).get(MODE_HEADER), session);
 
 /**
  * The session behind a staff route handler, or a Response to return instead.
@@ -25,6 +38,11 @@ export const requireStaffSession = async (): Promise<
   { session: VooneSession } | { response: Response }
 > => {
   const session = await getCurrentSession();
+  const modeChanged = await checkPageMode(session);
+
+  if (modeChanged) {
+    return { response: modeChanged };
+  }
 
   if (!session || !isDashboardRole(session.role)) {
     return {
@@ -85,6 +103,11 @@ export const requireAdminSession = async (): Promise<
   { session: VooneSession } | { response: Response }
 > => {
   const session = await getCurrentSession();
+  const modeChanged = await checkPageMode(session);
+
+  if (modeChanged) {
+    return { response: modeChanged };
+  }
 
   if (!session || session.role !== "voone_admin") {
     return {

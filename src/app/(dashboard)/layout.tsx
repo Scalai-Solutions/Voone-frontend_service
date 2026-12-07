@@ -3,6 +3,7 @@ import {
   type ClinicShellNavItem,
 } from "@/components/dashboard/clinic-dashboard-shell";
 import { BillingBanner } from "@/components/billing/billing-banner";
+import { SandboxModeFetchGuard } from "@/components/sandbox/sandbox-mode-fetch-guard";
 import { AccessPanel } from "@/components/shared/app-shell";
 import { TourProvider } from "@/features/tour/tour-provider";
 import {
@@ -16,6 +17,7 @@ import {
 import { changeRequestRole } from "@/lib/change-request-guard";
 import { getClinicBilling } from "@/lib/billing-server";
 import { getCurrentStaffClinic } from "@/lib/current-clinic";
+import { sessionMode } from "@/lib/sandbox-mode";
 
 const navItems: Array<
   ClinicShellNavItem & { roles: Role[]; permission?: Permission }
@@ -91,6 +93,9 @@ export default async function DashboardLayout({
       canRequest={hasPermission(session, PERMISSIONS.clinicEdit) && changeRequestRole(session) !== null}
       canManageTeam={hasPermission(session, PERMISSIONS.teamManage)}
     >
+      {/* First child, and a leaf rather than a wrapper: its layout effect installs the mode
+          header on fetch before any effect of the shell or the pages (see the component). */}
+      <SandboxModeFetchGuard mode={sessionMode(session)} />
       <ClinicDashboardShell
         session={session}
         clinicName={clinic.name}
