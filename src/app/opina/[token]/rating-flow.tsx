@@ -27,8 +27,11 @@ import { cn } from "@/lib/utils";
 type Phase =
   | { kind: "rate"; error: string | null }
   | { kind: "saving"; rating: number }
-  /** `redirect`: run the bar and move on. Off for a link opened again after rating. */
-  | { kind: "result"; outcome: RatingOutcome; redirect: boolean };
+  /**
+   * `redirect`: run the bar and move on. Off for a link opened again after rating.
+   * `fresh`: reached by rating on this page (not by opening a rated link), so it is announced.
+   */
+  | { kind: "result"; outcome: RatingOutcome; redirect: boolean; fresh: boolean };
 
 type ClickTarget = "google" | "form";
 
@@ -37,6 +40,9 @@ const LINK_ERROR = "Este enlace no es válido.";
 
 /** A tap that saves also fires a click; one within this window is the same tap. */
 const SAME_TAP_MS = 800;
+
+/** How far above or below the stars a finger may lift and still save the star under it. */
+const LIFT_SLACK_PX = 48;
 
 const primaryButton =
   "inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#2d211e] px-6 text-[0.95rem] font-semibold text-white shadow-[0_14px_30px_-18px_rgba(45,33,30,0.9)] transition hover:bg-[#44332e] focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#c5a26e]";
@@ -62,7 +68,7 @@ export function RatingFlow({
   const reduce = useReducedMotion() ?? false;
   const [phase, setPhase] = React.useState<Phase>(() =>
     initialOutcome
-      ? { kind: "result", outcome: initialOutcome, redirect: false }
+      ? { kind: "result", outcome: initialOutcome, redirect: false, fresh: false }
       : { kind: "rate", error: null },
   );
   const [selected, setSelected] = React.useState(initialOutcome?.rating ?? 0);
@@ -80,7 +86,7 @@ export function RatingFlow({
     try {
       const outcome = await submitRating(token, rating);
 
-      setPhase({ kind: "result", outcome, redirect: outcome.url !== null });
+      setPhase({ kind: "result", outcome, redirect: outcome.url !== null, fresh: true });
     } catch (error) {
       setPhase({
         kind: "rate",
@@ -127,6 +133,7 @@ export function RatingFlow({
             <ResultStep
               outcome={phase.outcome}
               redirect={phase.redirect}
+              announce={phase.fresh}
               reduce={reduce}
               accent={accentColor(clinic.color)}
               onRecord={record}
@@ -243,6 +250,8 @@ function StarPicker({
   const rowRef = React.useRef<HTMLDivElement>(null);
   const buttons = React.useRef<Array<HTMLButtonElement | null>>([]);
   const dragging = React.useRef(false);
+  /** The stars shown before the finger went down, put back when the drag saves nothing. */
+  const before = React.useRef(value);
   const lastPointerSave = React.useRef(0);
   const focusOnMount = React.useRef(autoFocus ? Math.max(1, value) : 0);
 
@@ -250,6 +259,12 @@ function StarPicker({
   React.useEffect(() => {
     if (focusOnMount.current > 0) buttons.current[focusOnMount.current - 1]?.focus();
   }, []);
+
+  const nearRow = (clientY: number) => {
+    const rect = rowRef.current?.getBoundingClientRect();
+
+    return !rect || (clientY >= rect.top - LIFT_SLACK_PX && clientY <= rect.bottom + LIFT_SLACK_PX);
+  };
 
   const starUnder = (clientX: number) => {
     const rect = rowRef.current?.getBoundingClientRect();
@@ -262,11 +277,21 @@ function StarPicker({
     onDraggingChange(false);
   };
 
+  // The browser took the touch (a vertical scroll, a system gesture): nothing is saved, and the
+  // stars go back to what they showed, so a preview never looks like a sent rating.
+  const cancelDrag = () => {
+    if (!dragging.current) return;
+
+    endDrag();
+    onPreview(before.current);
+  };
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (disabled || !event.isPrimary || event.button !== 0) return;
 
     // Every move until the finger lifts comes here, even off the stars.
     event.currentTarget.setPointerCapture(event.pointerId);
+    before.current = value;
     dragging.current = true;
     onDraggingChange(true);
     onPreview(starUnder(event.clientX));
@@ -279,8 +304,16 @@ function StarPicker({
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
 
-    endDrag();
+    // Swallow the click this release may still fire, whichever way it goes.
     lastPointerSave.current = performance.now();
+
+    // Lifted well above or below the stars: the client moved away, so nothing is saved.
+    if (!nearRow(event.clientY)) {
+      cancelDrag();
+      return;
+    }
+
+    endDrag();
     onCommit(starUnder(event.clientX));
   };
 
@@ -304,10 +337,9 @@ function StarPicker({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      // The browser took the touch (a scroll, a system gesture): nothing is saved.
-      onPointerCancel={endDrag}
+      onPointerCancel={cancelDrag}
       onKeyDown={onKeyDown}
-      className="mx-auto mt-8 grid w-full max-w-[290px] touch-none select-none grid-cols-5 gap-1 [-webkit-touch-callout:none]"
+      className="mx-auto mt-8 grid w-full max-w-[290px] touch-pan-y select-none grid-cols-5 gap-1 [-webkit-touch-callout:none]"
     >
       {Array.from({ length: STAR_COUNT }, (_, index) => {
         const star = index + 1;
@@ -324,13 +356,16 @@ function StarPicker({
             aria-checked={value === star}
             aria-label={starLabel(star)}
             tabIndex={star === Math.max(1, value) ? 0 : -1}
-            disabled={disabled}
+            // aria-disabled, not disabled: the focused star keeps focus while saving, so a
+            // keyboard is still on the stars if the save fails.
+            aria-disabled={disabled || undefined}
             // A finger or mouse saves when it lifts (above). Enter, Space and screen readers
             // press the button without one, and save here.
             onClick={() => {
+              if (disabled) return;
               if (performance.now() - lastPointerSave.current > SAME_TAP_MS) onCommit(star);
             }}
-            className="group flex aspect-square w-full items-center justify-center rounded-2xl outline-none transition focus-visible:ring-2 focus-visible:ring-[#c5a26e] disabled:cursor-default"
+            className="group flex aspect-square w-full items-center justify-center rounded-2xl outline-none transition focus-visible:ring-2 focus-visible:ring-[#c5a26e] aria-disabled:cursor-default"
           >
             <Star
               aria-hidden
@@ -353,6 +388,7 @@ function StarPicker({
 function ResultStep({
   outcome,
   redirect,
+  announce,
   reduce,
   accent,
   onRecord,
@@ -361,6 +397,8 @@ function ResultStep({
 }: {
   outcome: RatingOutcome;
   redirect: boolean;
+  /** Move focus to the heading: the screen changed under the client's stars. */
+  announce: boolean;
   reduce: boolean;
   accent: string;
   /** Records where the client went: best effort, sent as the page leaves. */
@@ -375,9 +413,12 @@ function ResultStep({
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const url = outcome.url;
 
-  // Announce the new screen to screen readers, who would otherwise stay on the old stars.
+  // Announce the new screen to screen readers, who would otherwise stay on the old stars. A
+  // link opened again starts here, so its page reads from the top as usual.
+  const announceOnMount = React.useRef(announce);
+
   React.useEffect(() => {
-    headingRef.current?.focus();
+    if (announceOnMount.current) headingRef.current?.focus();
   }, []);
 
   /** A button got there before the bar: the bar must not navigate a second time. */

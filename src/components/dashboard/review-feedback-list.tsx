@@ -76,7 +76,8 @@ export function ReviewFeedbackList({
       <div className="mt-7">
         {list.isPending ? <LuxuryLoading label="Cargando opiniones" /> : null}
 
-        {list.isError ? (
+        {/* A failed "Cargar más" keeps the rows: it is said next to the button instead. */}
+        {list.isError && !list.data ? (
           <p
             role="alert"
             className="rounded-3xl border border-[#e2d5cc] bg-white/80 px-5 py-4 text-sm font-semibold text-[#b94135]"
@@ -164,6 +165,11 @@ export function ReviewFeedbackList({
                 >
                   {list.isFetchingNextPage ? "Cargando..." : "Cargar más"}
                 </button>
+                {list.isFetchNextPageError && !list.isFetchingNextPage ? (
+                  <p role="alert" className="mt-2 text-sm font-semibold text-[#b94135]">
+                    No se pudieron cargar más opiniones. Inténtalo de nuevo.
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>

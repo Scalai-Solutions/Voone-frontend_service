@@ -89,14 +89,26 @@ describe("saving the rating page", () => {
   it("needs the form link to switch on, and an https one at that", () => {
     assert.match(ratingPageProblem(entry, draft({ enabled: true })) ?? "", /formulario/);
     assert.match(
-      ratingPageProblem(entry, draft({ formUrl: "http://forms.gle/abc" })) ?? "",
+      ratingPageProblem(entry, draft({ enabled: true, formUrl: "http://forms.gle/abc" })) ?? "",
       /https:\/\//,
     );
     assert.equal(ratingPageProblem(entry, draft({ enabled: true, formUrl: FORM })), null);
   });
 
   it("refuses a visit count outside the range", () => {
-    assert.match(ratingPageProblem(entry, draft({ everyVisits: "0" })) ?? "", /entre 1 y 20/);
+    assert.match(
+      ratingPageProblem(entry, draft({ enabled: true, everyVisits: "0", formUrl: FORM })) ?? "",
+      /entre 1 y 20/,
+    );
+  });
+
+  it("can always be switched off, whatever the hidden fields hold", () => {
+    const hidden = draft({ enabled: false, everyVisits: "0", formUrl: "forms.gle/abc" });
+
+    assert.equal(ratingPageProblem(entry, hidden), null);
+    assert.deepEqual(ratingPagePatch(entry, on, entry.defaults, hidden), {
+      ratingPageEnabled: false,
+    });
   });
 
   it("switches on with the form link and the page's message in one save", () => {
@@ -155,9 +167,10 @@ describe("saving the rating page", () => {
     assert.equal(ratingPagePatch(entry, off, entry.defaults, draft()), null);
   });
 
-  it("clears the form link when the field is emptied", () => {
-    assert.deepEqual(ratingPagePatch(entry, { ...off, googleFormUrl: FORM }, entry.defaults, draft()), {
-      googleFormUrl: null,
-    });
+  it("leaves the hidden fields as saved while the page stays off", () => {
+    assert.equal(
+      ratingPagePatch(entry, { ...off, googleFormUrl: FORM }, entry.defaults, draft({ everyVisits: "7" })),
+      null,
+    );
   });
 });

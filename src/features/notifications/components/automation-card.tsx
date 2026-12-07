@@ -428,10 +428,14 @@ export function AutomationCard({
     timingDraftFrom(entry, setting.timing),
   );
 
-  const [seen, setSeen] = React.useState(setting);
+  // Follow the saved copy when it changes. Compared by value: a save elsewhere on the screen (the
+  // rating page block, another card) hands back a new object with this event unchanged, and that
+  // must not throw away what is being typed here.
+  const savedKey = JSON.stringify(setting);
+  const [seen, setSeen] = React.useState(savedKey);
 
-  if (seen !== setting) {
-    setSeen(setting);
+  if (seen !== savedKey) {
+    setSeen(savedKey);
     setDraft(setting);
     setTimingDraft(timingDraftFrom(entry, setting.timing));
   }
@@ -461,8 +465,9 @@ export function AutomationCard({
   const timingAtDefaults = timingFields.every(
     (field) => timingDraft[field.key] === String(field.default),
   );
+  const everyVisits = clinic.ratingEveryVisits ?? entry.ratingPage?.everyVisits.default;
   const timingSummary = pageOn
-    ? `Cada ${clinic.ratingEveryVisits ?? entry.ratingPage?.everyVisits.default} visitas · Página de valoración`
+    ? `${everyVisits === 1 ? "Cada visita" : `Cada ${everyVisits} visitas`} · Página de valoración`
     : timingFields
         .map((field) => TIMING_SUMMARY[field.key]?.(savedTiming[field.key]))
         .filter(Boolean)

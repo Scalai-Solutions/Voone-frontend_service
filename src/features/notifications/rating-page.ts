@@ -98,6 +98,9 @@ export const ratingPageProblem = (
   const range = entry.ratingPage?.everyVisits;
   const formUrl = draft.formUrl.trim();
 
+  // Switched off, the fields are hidden and not saved (below): nothing there can block the save.
+  if (!draft.enabled) return null;
+
   if (range && parseEveryVisits(draft.everyVisits, range) === null) {
     return `Escribe un número de visitas entre ${range.min} y ${range.max}.`;
   }
@@ -131,10 +134,11 @@ export const ratingPagePatch = (
   const copy: Partial<AutomationSetting> = {};
 
   if (draft.enabled !== wasOn) patch.ratingPageEnabled = draft.enabled;
-  if (everyVisits !== null && everyVisits !== clinic.ratingEveryVisits) {
+  // The fields show only while the switch is on; switched off, whatever they hold is left as saved.
+  if (draft.enabled && everyVisits !== null && everyVisits !== clinic.ratingEveryVisits) {
     patch.ratingEveryVisits = everyVisits;
   }
-  if (formUrl !== (clinic.googleFormUrl ?? null)) patch.googleFormUrl = formUrl;
+  if (draft.enabled && formUrl !== (clinic.googleFormUrl ?? null)) patch.googleFormUrl = formUrl;
 
   if (draft.enabled && !wasOn && entry.ratingPage && !usesFeedbackLink(setting.body)) {
     copy.body = entry.ratingPage.body;
