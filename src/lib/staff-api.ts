@@ -84,6 +84,11 @@ const send = (
  * A call to the backend's staff surface. For a clinic-side session it carries
  * `x-voone-clinic-id: <session clinic>` and, in test mode, `x-voone-sandbox: 1`, both from the
  * session only (the caller's headers cannot replace them). A Voone admin session is unchanged.
+ *
+ * Contract in a sandbox session: the backend accepts `x-voone-sandbox` on the clinic admin
+ * surface only for `/v1/admin/clinics/<twin id>/*`; any other clinic-side `/v1/admin/...` path is
+ * refused 403 CLINIC_SCOPE_MISMATCH. Build such paths from the session clinic (the twin), never
+ * from the real clinic; for calls that must reach the real clinic use `staffFetchAsRealClinic`.
  */
 export const staffFetch = async (path: string, init: RequestInit = {}): Promise<Response> => {
   const session = await resolveSession();
