@@ -31,6 +31,13 @@ export const MODE_LOOP_ERROR_KEY = "voone:sandbox-mode-loop";
 export const MODE_LOOP_ERROR =
   "No hemos podido cargar la página en el modo correcto. Cierra esta pestaña y vuelve a entrar en el panel.";
 
+/**
+ * The DOM event the guard dispatches on `window` when `handleModeChanged` leaves the loop error:
+ * storage events do not fire in the document that wrote the storage, so without it the banner
+ * would only see the error on the next page load. The banner listens and calls `readModeLoopError`.
+ */
+export const MODE_LOOP_EVENT = "voone:sandbox-mode-loop";
+
 /** When the last mode-change reload happened (epoch ms), to tell a loop from a new change. */
 const MODE_RELOAD_MARK_KEY = "voone:sandbox-mode-reloaded-at";
 
@@ -97,6 +104,20 @@ export const modeRefusal = (header: string | null | undefined, session: ModeSess
 
   return null;
 };
+
+const UUID_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Whether the page should go to /dashboard instead of reloading in place after a mode change.
+ * A path with a UUID segment (`/dashboard/templates/<id>`) holds an id of the mode the page was
+ * in, and the other mode's clinic does not know it: reloading in place would land on an error
+ * page. Only a whole segment counts; a query string or hash is ignored.
+ */
+export const shouldGoHome = (pathname: string): boolean =>
+  pathname
+    .split(/[?#]/, 1)[0]
+    .split("/")
+    .some((segment) => UUID_SEGMENT.test(segment));
 
 const GUARDED_PREFIXES = ["/api/staff", "/api/admin"];
 

@@ -6,6 +6,7 @@ import {
   MODE_NOTICE,
   MODE_LOOP_ERROR,
   MODE_LOOP_ERROR_KEY,
+  MODE_LOOP_EVENT,
   MODE_NOTICE_KEY,
   createModeLatch,
   handleModeChanged,
@@ -15,6 +16,7 @@ import {
   readModeLoopError,
   readModeNotice,
   sessionMode,
+  shouldGoHome,
   withModeHeader,
   type ModeStorage,
 } from "./sandbox-mode.ts";
@@ -468,5 +470,44 @@ describe("handleModeChanged: the loop breaker", () => {
 
     assert.equal(reloads, 2);
     assert.equal(readModeLoopError(null), null);
+  });
+});
+
+describe("shouldGoHome: a mode change must not land on an id of the other mode", () => {
+  const UUID = "0b8f6f0e-5c1d-4a52-9d7e-3f2a1c9e8b7d";
+
+  it("goes home when a path segment is a UUID", () => {
+    assert.equal(shouldGoHome(`/dashboard/templates/${UUID}`), true);
+    assert.equal(shouldGoHome(`/dashboard/members/${UUID.toUpperCase()}`), true);
+    assert.equal(shouldGoHome(`/dashboard/requests/${UUID}/`), true);
+    assert.equal(shouldGoHome(`/dashboard/members/${UUID}/edit`), true);
+  });
+
+  it("reloads in place when there is no id in the path", () => {
+    assert.equal(shouldGoHome("/dashboard"), false);
+    assert.equal(shouldGoHome("/dashboard/members"), false);
+    assert.equal(shouldGoHome("/dashboard/members/new"), false);
+    assert.equal(shouldGoHome("/dashboard/settings"), false);
+    assert.equal(shouldGoHome("/"), false);
+    assert.equal(shouldGoHome(""), false);
+  });
+
+  it("only a whole segment counts: a UUID-looking part inside a longer segment, or too short or long, does not", () => {
+    assert.equal(shouldGoHome(`/dashboard/x${UUID}`), false);
+    assert.equal(shouldGoHome(`/dashboard/${UUID}x`), false);
+    assert.equal(shouldGoHome("/dashboard/0b8f6f0e-5c1d-4a52-9d7e"), false);
+    assert.equal(shouldGoHome("/dashboard/templates/new"), false);
+  });
+
+  it("ignores a query string or hash handed in with the path", () => {
+    assert.equal(shouldGoHome(`/dashboard/templates?tab=${UUID}`), false);
+    assert.equal(shouldGoHome(`/dashboard/templates/${UUID}?tab=a`), true);
+    assert.equal(shouldGoHome(`/dashboard/templates/${UUID}#x`), true);
+  });
+});
+
+describe("MODE_LOOP_EVENT", () => {
+  it("is a namespaced DOM event name", () => {
+    assert.equal(MODE_LOOP_EVENT, "voone:sandbox-mode-loop");
   });
 });

@@ -2,7 +2,14 @@
 
 import { useLayoutEffect, useState } from "react";
 
-import { createModeLatch, handleModeChanged, withModeHeader, type PageMode } from "@/lib/sandbox-mode";
+import {
+  MODE_LOOP_EVENT,
+  createModeLatch,
+  handleModeChanged,
+  shouldGoHome,
+  withModeHeader,
+  type PageMode,
+} from "@/lib/sandbox-mode";
 
 /** Marks the fetch this component installed, so a second instance never wraps it again. */
 const INSTALLED = Symbol.for("voone.sandboxModeFetchGuard");
@@ -55,8 +62,26 @@ export function SandboxModeFetchGuard({ mode }: { mode: PageMode }) {
 
     const wrapped: MarkedFetch = withModeHeader(previous.bind(window), echoed, {
       origin: window.location.origin,
-      onModeChanged: () =>
-        handleModeChanged({ reload: () => window.location.reload(), storage: sessionStorageOrNull() }),
+      onModeChanged: () => {
+        const result = handleModeChanged({
+          // A URL holding an id from the other mode (/dashboard/templates/<id>) would land on an
+          // error page after a reload in place, so such a page goes to the dashboard instead.
+          // Both are full page loads.
+          reload: () => {
+            if (shouldGoHome(window.location.pathname)) {
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full page load, see above
+              window.location.assign("/dashboard");
+            } else {
+              window.location.reload();
+            }
+          },
+          storage: sessionStorageOrNull(),
+        });
+
+        // The loop error is in storage now, but storage events do not fire in this document: tell
+        // the banner so it shows it without another load.
+        if (result === "loop") window.dispatchEvent(new Event(MODE_LOOP_EVENT));
+      },
     });
 
     wrapped[INSTALLED] = true;
