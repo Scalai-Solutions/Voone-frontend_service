@@ -10,6 +10,8 @@ import {
   type Role,
   type VooneSession,
 } from "@/lib/auth-shared";
+import { SANDBOX_COOKIE_NAME, verifySandboxCookie } from "@/lib/sandbox-cookie";
+import { overlaySandbox } from "@/lib/sandbox-session";
 export {
   PERMISSIONS,
   hasPermission,
@@ -57,7 +59,33 @@ export async function getMockSession(): Promise<VooneSession> {
   };
 }
 
+/**
+ * Test mode ("Modo prueba"): the session with the twin as its clinic when the request carries a
+ * valid `voone_sandbox` cookie issued to this user for this clinic, otherwise the session as it
+ * is. Without NEXTAUTH_SECRET, or with a cookie that fails any check, the session stays on the
+ * REAL clinic: this fails closed to the real clinic, never to a twin.
+ */
+async function withSandboxOverlay(session: VooneSession): Promise<VooneSession> {
+  const secret = process.env.NEXTAUTH_SECRET;
+
+  if (!secret) return session;
+
+  // Not wrapped in try/catch: cookies() signals dynamic rendering by throwing during a
+  // prerender, and swallowing that would break it. verifySandboxCookie itself never throws.
+  const value = (await cookies()).get(SANDBOX_COOKIE_NAME)?.value;
+  const payload = verifySandboxCookie(value, secret, Date.now());
+
+  return payload ? overlaySandbox(session, payload) : session;
+}
+
 export async function getCurrentSession(): Promise<VooneSession | null> {
+  const session = await resolveLoginSession();
+
+  return session ? withSandboxOverlay(session) : null;
+}
+
+/** The session as the user logged in, before any test-mode overlay. */
+async function resolveLoginSession(): Promise<VooneSession | null> {
   if (!isAuthEnabled()) {
     return getMockSession();
   }

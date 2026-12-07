@@ -157,3 +157,35 @@ export const requireServiceWriteAllowed = async (): Promise<
 
   return guard;
 };
+
+/**
+ * The guard for the test-mode ("Modo prueba") routes: a clinic session whose role is owner or
+ * manager. A literal role check, not a permission: a team member granted a permission is still
+ * not one of the roles the backend accepts for the sandbox. The role is what the handlers send
+ * as `x-voone-role`.
+ */
+export const requireSandboxSession = async (): Promise<
+  { session: VooneSession; role: "owner" | "manager" } | { response: Response }
+> => {
+  const guard = await requireStaffSession();
+
+  if ("response" in guard) {
+    return guard;
+  }
+
+  const { role } = guard.session;
+
+  if (role !== "owner" && role !== "manager") {
+    return {
+      response: Response.json(
+        {
+          code: "FORBIDDEN",
+          message: "Solo el propietario o un gestor pueden usar el modo prueba.",
+        },
+        { status: 403 },
+      ),
+    };
+  }
+
+  return { session: guard.session, role };
+};
