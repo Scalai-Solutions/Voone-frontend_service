@@ -10,6 +10,7 @@ import { motion } from "motion/react";
 
 import { SandboxEnterDialog } from "@/components/sandbox/sandbox-enter-dialog";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { Button } from "@/components/ui/button";
 import { TutorialHelpButton, TutorialMenuItem } from "@/features/tour/tour-entry";
 import { TourLayer } from "@/features/tour/tour-layer";
 import { TourOffer } from "@/features/tour/tour-offer";
@@ -48,7 +49,7 @@ export function ClinicDashboardShell({
   navItems: ClinicShellNavItem[];
   /** The owner of a centre whose billing is on: shows "Facturación" in the profile menu. */
   canManageBilling?: boolean;
-  /** Owner or manager, outside test mode, with test mode available: shows "Modo prueba" in the profile menu. */
+  /** Owner or manager, outside test mode, with test mode available: shows "Modo prueba" in the profile menu and, below xl, in the bottom button cluster. */
   canEnterSandbox?: boolean;
   children: React.ReactNode;
 }) {
@@ -155,6 +156,12 @@ export function ClinicDashboardShell({
       <div className="fixed bottom-3 left-3 z-50 flex gap-2 xl:hidden">
         <LogoutButton className="rounded-full border-white/70 bg-background/90 shadow-xl backdrop-blur" />
         <TutorialHelpButton className="rounded-full border-white/70 bg-background/90 shadow-xl backdrop-blur" />
+        {/* Below xl the profile menu is hidden, so test mode is offered here too (same gate, same dialog). */}
+        {canEnterSandbox ? (
+          <Button type="button" variant="outline" size="icon" onClick={() => setSandboxDialogOpen(true)} className="rounded-full border-white/70 bg-background/90 text-[#5b3fd1] shadow-xl backdrop-blur" aria-label="Entrar en modo prueba" title="Entrar en modo prueba">
+            <FlaskConical className="h-4 w-4" />
+          </Button>
+        ) : null}
       </div>
 
       <main className="relative z-10 mx-auto max-w-[1500px] px-4 pb-8 pt-8 sm:px-8 lg:px-10">
