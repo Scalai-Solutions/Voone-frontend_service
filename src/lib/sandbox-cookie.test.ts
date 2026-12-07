@@ -183,7 +183,16 @@ describe("clearing the cookie on the NextAuth routes", () => {
     assert.equal(nextAuthResponseClearsSandbox("callback", [issued]), true);
     assert.equal(nextAuthResponseClearsSandbox("callback", ["next-auth.csrf-token=x; Path=/", issuedSecure]), true);
     assert.equal(nextAuthResponseClearsSandbox("callback", []), false);
+    assert.equal(nextAuthResponseClearsSandbox("callback", ["next-auth.session-token.0=; Path=/; Max-Age=0"]), false);
     assert.equal(nextAuthResponseClearsSandbox("callback", ["next-auth.session-token=; Path=/; Max-Age=0"]), false);
+  });
+
+  it("a sign-in whose session is chunked (a JWT over ~4 KB) clears it too", () => {
+    assert.equal(nextAuthResponseClearsSandbox("callback", ["next-auth.session-token.0=eyJabc; Path=/; HttpOnly"]), true);
+    assert.equal(
+      nextAuthResponseClearsSandbox("callback", ["__Secure-next-auth.session-token.1=def; Path=/; Secure"]),
+      true,
+    );
   });
 
   it("no other NextAuth action touches it", () => {

@@ -132,7 +132,8 @@ export const sandboxCookieOptions = (
 export const sandboxClearCookieHeader = (production: boolean): string =>
   `${SANDBOX_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${production ? "; Secure" : ""}`;
 
-const ISSUED_SESSION = /^(__Secure-)?next-auth\.session-token=[^;\s]/;
+// NextAuth splits a session cookie over ~4 KB into `session-token.0`, `.1`, ...
+const ISSUED_SESSION = /^(__Secure-)?next-auth\.session-token(\.\d+)?=[^;\s]/;
 
 /**
  * Whether a NextAuth response must also clear the sandbox cookie: always on sign-out, and on a
