@@ -41,29 +41,41 @@ const TourCameraContext = React.createContext(false);
  */
 export function TourProvider({
   userId,
+  scope,
+  readsLegacyProgress,
   role,
   navHrefs,
   canRequest = false,
+  canTicket = false,
   canManageTeam = false,
+  hasPublicLinks = false,
   children,
 }: {
   userId: string;
+  /** The session's clinic id: real and test-mode progress are kept apart (tour-storage.ts). */
+  scope: string;
+  /** True in the real centre only, which may still read the progress saved before the scope existed. */
+  readsLegacyProgress: boolean;
   role: string;
   navHrefs: readonly string[];
   canRequest?: boolean;
+  /** May open the general ticket panels (rewards, levels): off in test mode. */
+  canTicket?: boolean;
   canManageTeam?: boolean;
+  /** The sign-up and club links and their QR exist: off in test mode. */
+  hasPublicLinks?: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const [navigating, startTransition] = React.useTransition();
-  const [store] = React.useState(() => createTourStore(userId));
+  const [store] = React.useState(() => createTourStore(userId, { scope, readsLegacy: readsLegacyProgress }));
   const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
 
   const navKey = navHrefs.join("|");
   const ctx = React.useMemo<TourContext>(
-    () => ({ role, navHrefs: navKey.split("|"), canRequest, canManageTeam }),
-    [canManageTeam, canRequest, navKey, role],
+    () => ({ role, navHrefs: navKey.split("|"), canRequest, canTicket, canManageTeam, hasPublicLinks }),
+    [canManageTeam, canRequest, canTicket, hasPublicLinks, navKey, role],
   );
   const chapters = React.useMemo(() => chapterViews(ctx), [ctx]);
   const chapter = findChapter(state.chapterId);

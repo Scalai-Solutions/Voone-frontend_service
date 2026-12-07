@@ -3,6 +3,8 @@ import {
   type ClinicShellNavItem,
 } from "@/components/dashboard/clinic-dashboard-shell";
 import { BillingBanner } from "@/components/billing/billing-banner";
+import { SandboxBanner } from "@/components/sandbox/sandbox-banner";
+import { SandboxModeFetchGuard } from "@/components/sandbox/sandbox-mode-fetch-guard";
 import { AccessPanel } from "@/components/shared/app-shell";
 import { TourProvider } from "@/features/tour/tour-provider";
 import {
@@ -16,6 +18,9 @@ import {
 import { changeRequestRole } from "@/lib/change-request-guard";
 import { getClinicBilling } from "@/lib/billing-server";
 import { getCurrentStaffClinic } from "@/lib/current-clinic";
+import { sessionMode } from "@/lib/sandbox-mode";
+import { getSandboxStatus } from "@/lib/sandbox-server";
+import { sandboxUi } from "@/lib/sandbox-ui";
 
 const navItems: Array<
   ClinicShellNavItem & { roles: Role[]; permission?: Permission }
@@ -74,7 +79,14 @@ export default async function DashboardLayout({
   }
 
   const clinic = await getCurrentStaffClinic();
-  const billing = await getClinicBilling(session.clinicId);
+  // Test mode ("Modo prueba"): what it hides depends on the session alone, so the billing read is
+  // skipped in a sandbox (the twin has no billing). The status is asked of the real clinic and is
+  // null on any failure, which shows no menu entry and no stale line.
+  const [billing, sandboxStatus] = await Promise.all([
+    sandboxUi(session, null).hideBilling ? null : getClinicBilling(session.clinicId),
+    getSandboxStatus(session.role),
+  ]);
+  const ui = sandboxUi(session, sandboxStatus);
   const visibleNavItems = navItems.filter(
     (item) =>
       hasRole(session, item.roles) &&
@@ -85,19 +97,31 @@ export default async function DashboardLayout({
     // The tutorial lives above the shell so it survives page changes inside the dashboard.
     <TourProvider
       userId={session.userId}
+      // Real and test-mode progress are kept apart; only the real centre reads the old key.
+      scope={ui.tourScope}
+      readsLegacyProgress={ui.tourReadsLegacy}
       role={session.role}
       navHrefs={visibleNavItems.map((item) => item.href)}
       // The same rules as the Mi centro page and the settings team section.
       canRequest={hasPermission(session, PERMISSIONS.clinicEdit) && changeRequestRole(session) !== null}
-      canManageTeam={hasPermission(session, PERMISSIONS.teamManage)}
+      // The general ticket panels, the team section and the public links are hidden in test mode.
+      canTicket={hasPermission(session, PERMISSIONS.clinicEdit) && changeRequestRole(session) !== null && !ui.hideVooneTickets}
+      canManageTeam={hasPermission(session, PERMISSIONS.teamManage) && !ui.hideTeam}
+      hasPublicLinks={!ui.hidePublicLinks}
     >
+      {/* First child, and a leaf rather than a wrapper: its layout effect installs the mode
+          header on fetch before any effect of the shell or the pages (see the component). */}
+      <SandboxModeFetchGuard mode={sessionMode(session)} />
       <ClinicDashboardShell
         session={session}
         clinicName={clinic.name}
         navItems={visibleNavItems}
-        canManageBilling={session.role === "owner" && billing?.enabled === true}
+        canManageBilling={!ui.hideBilling && session.role === "owner" && billing?.enabled === true}
+        canEnterSandbox={ui.showToggle}
       >
-        <BillingBanner view={billing} canManage={session.role === "owner"} />
+        {/* On every page, not only in test mode: the notice left by a mode-change reload must show on a real page too. */}
+        <SandboxBanner sandbox={ui.showBanner} stale={sandboxStatus?.stale === true} />
+        {ui.hideBilling ? null : <BillingBanner view={billing} canManage={session.role === "owner"} />}
         {children}
       </ClinicDashboardShell>
     </TourProvider>

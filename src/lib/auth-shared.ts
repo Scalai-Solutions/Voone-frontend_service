@@ -25,6 +25,13 @@ export interface VooneSession {
   name: string;
   /** The signed-in user's email, when the login supplies one. Recorded as the actor on writes. */
   email?: string;
+  /**
+   * Test mode ("Modo prueba"): set only by `getCurrentSession` from a verified `voone_sandbox`
+   * cookie. `clinicId`/`clinicSlug` are then the twin's, and these keep the real clinic.
+   */
+  sandbox?: boolean;
+  realClinicId?: string;
+  realClinicSlug?: string;
 }
 
 export const DASHBOARD_ROLES: Role[] = ["owner", "manager", "staff"];
