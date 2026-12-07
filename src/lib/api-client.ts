@@ -182,7 +182,7 @@ export interface AdminClinicTemplate {
   walletStatus: Record<WalletProvider, ProviderStatus>;
 }
 
-type TemplateApiResponse = Omit<Partial<Template>, "walletStatus"> & {
+export type TemplateApiResponse = Omit<Partial<Template>, "walletStatus"> & {
   id: string;
   programName: string;
   hexBackgroundColor: string;
@@ -211,7 +211,7 @@ const syncStatusToProviderStatus = (status: string): ProviderStatus => {
   return "not_added";
 };
 
-const normalizeTemplate = (template: TemplateApiResponse): Template => {
+export const normalizeTemplate = (template: TemplateApiResponse): Template => {
   const walletStatus = emptyWalletStatus();
 
   for (const walletClass of template.walletClasses ?? []) {
