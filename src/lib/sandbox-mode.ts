@@ -23,9 +23,41 @@ export const MODE_HEADER = "x-voone-mode";
 export const MODE_NOTICE_KEY = "voone:sandbox-mode-notice";
 export const MODE_NOTICE = "El modo prueba ha cambiado; hemos recargado la página.";
 
+/**
+ * sessionStorage key of the error left when the reload did not cure the mismatch (the loop
+ * breaker in `handleModeChanged`); the banner reads it with `readModeLoopError`.
+ */
+export const MODE_LOOP_ERROR_KEY = "voone:sandbox-mode-loop";
+export const MODE_LOOP_ERROR =
+  "No hemos podido cargar la página en el modo correcto. Cierra esta pestaña y vuelve a entrar en el panel.";
+
+/** When the last mode-change reload happened (epoch ms), to tell a loop from a new change. */
+const MODE_RELOAD_MARK_KEY = "voone:sandbox-mode-reloaded-at";
+
+/** A refusal this soon after the last mode-change reload belongs to the same chain. */
+export const MODE_RELOAD_CHAIN_MS = 30_000;
+
 export const MODE_CHANGED_CODE = "SANDBOX_MODE_CHANGED";
 
 type ModeSession = { sandbox?: boolean };
+
+/**
+ * The mode a page echoes: the mode it was server-rendered in AT MOUNT, full stop. The first mode
+ * offered is kept and every later one ignored, so a `router.refresh()` that re-renders the
+ * layout in the other mode does NOT flip the header: client state from the old mode (the React
+ * Query cache, open forms, a composed notification) survives a refresh, and a write built from
+ * it must still be refused. The next guarded request is refused 409 SANDBOX_MODE_CHANGED and the
+ * page reloads fully, which is the intended fail-closed path.
+ */
+export const createModeLatch = (): ((mode: PageMode) => PageMode) => {
+  let latched: PageMode | null = null;
+
+  return (mode) => {
+    latched ??= mode;
+
+    return latched;
+  };
+};
 
 export const sessionMode = (session: ModeSession): PageMode => (session.sandbox === true ? "sandbox" : "real");
 
@@ -87,15 +119,61 @@ export const isGuardedUrl = (url: string, origin: string): boolean => {
 
 export type ModeStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-/** Stores the one-time notice (best effort: storage can be missing or throw) and reloads. */
-export const handleModeChanged = ({ reload, storage }: { reload: () => void; storage: ModeStorage | null }): void => {
+/**
+ * Stores the one-time notice and reloads, at most once per reload chain.
+ *
+ * A reload renders the page in the session's real mode, so a second refusal soon after one
+ * (within MODE_RELOAD_CHAIN_MS of the last reload) means the reload did not help: reloading again
+ * would loop. Then it does NOT reload, keeps the notice and leaves MODE_LOOP_ERROR for the banner
+ * (`readModeLoopError`); the page stays put and the server keeps refusing its guarded requests.
+ * The chain is remembered in a mark of its own, because the banner removes the notice as it
+ * shows it. Without usable storage nothing can be remembered, so it reloads (best effort).
+ */
+export const handleModeChanged = ({
+  reload,
+  storage,
+  now = Date.now(),
+}: {
+  reload: () => void;
+  storage: ModeStorage | null;
+  now?: number;
+}): "reloaded" | "loop" => {
+  try {
+    const last = Number(storage?.getItem(MODE_RELOAD_MARK_KEY) ?? Number.NaN);
+
+    if (Number.isFinite(last) && now >= last && now - last < MODE_RELOAD_CHAIN_MS) {
+      storage?.setItem(MODE_NOTICE_KEY, MODE_NOTICE);
+      storage?.setItem(MODE_LOOP_ERROR_KEY, MODE_LOOP_ERROR);
+
+      return "loop";
+    }
+  } catch {
+    // Unreadable storage: no chain to detect; fall through to the reload.
+  }
+
   try {
     storage?.setItem(MODE_NOTICE_KEY, MODE_NOTICE);
+    storage?.setItem(MODE_RELOAD_MARK_KEY, String(now));
   } catch {
     // A blocked sessionStorage loses the notice, never the reload.
   }
 
   reload();
+
+  return "reloaded";
+};
+
+/** The loop error left by `handleModeChanged`, removed as it is read. */
+export const readModeLoopError = (storage: ModeStorage | null): string | null => {
+  try {
+    const error = storage?.getItem(MODE_LOOP_ERROR_KEY) ?? null;
+
+    if (error !== null) storage?.removeItem(MODE_LOOP_ERROR_KEY);
+
+    return error;
+  } catch {
+    return null;
+  }
 };
 
 /** The notice left by `handleModeChanged`, removed as it is read so it is shown once. */
@@ -135,14 +213,14 @@ const isModeChanged = async (response: Response): Promise<boolean> => {
  *   are copied into a new Headers and sent as `init.headers`, which is how fetch itself lets
  *   init headers replace a Request's own (so a Request without init keeps its own headers, and
  *   its body travels untouched).
- * - `mode` may be a function, read at call time, so a page re-rendered in the other mode (a
- *   `router.refresh()` after entering or leaving test mode) echoes the new mode.
+ * - `mode` is fixed for the wrapper's life: the mode the page was server-rendered in at mount
+ *   (see `createModeLatch`). It deliberately does not follow later re-renders.
  * - A guarded request answered 409 SANDBOX_MODE_CHANGED calls `onModeChanged`, at most once per
  *   wrapper however many requests are refused in parallel. The response is returned unchanged.
  */
 export const withModeHeader = (
   fetchImpl: typeof fetch,
-  mode: PageMode | (() => PageMode),
+  mode: PageMode,
   options: { origin: string; onModeChanged?: () => void },
 ): typeof fetch => {
   let notified = false;
@@ -155,7 +233,7 @@ export const withModeHeader = (
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
 
     if (!headers.has(MODE_HEADER)) {
-      headers.set(MODE_HEADER, typeof mode === "function" ? mode() : mode);
+      headers.set(MODE_HEADER, mode);
     }
 
     const response = await fetchImpl(input, { ...init, headers });

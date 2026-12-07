@@ -4,11 +4,15 @@ import { describe, it } from "node:test";
 import {
   MODE_HEADER,
   MODE_NOTICE,
+  MODE_LOOP_ERROR,
+  MODE_LOOP_ERROR_KEY,
   MODE_NOTICE_KEY,
+  createModeLatch,
   handleModeChanged,
   isGuardedUrl,
   modeMismatch,
   modeRefusal,
+  readModeLoopError,
   readModeNotice,
   sessionMode,
   withModeHeader,
@@ -272,17 +276,43 @@ describe("withModeHeader: request shapes", () => {
     assert.equal(sent.get("x-from-init"), "1");
     assert.equal(sent.get(MODE_HEADER), "real");
   });
+});
 
-  it("reads the mode at call time when given a function", async () => {
-    const { calls, impl } = recordingFetch();
-    let mode: "real" | "sandbox" = "real";
-    const wrapped = withModeHeader(impl, () => mode, { origin: ORIGIN });
+describe("createModeLatch: the echoed mode is the mode at mount, full stop", () => {
+  it("keeps the first mode it is offered, whatever the prop becomes", () => {
+    const latch = createModeLatch();
 
-    await wrapped("/api/staff/a");
-    mode = "sandbox";
-    await wrapped("/api/staff/b");
+    assert.equal(latch("sandbox"), "sandbox");
+    assert.equal(latch("real"), "sandbox", "a re-render into real mode does not change the echo");
+    assert.equal(latch("real"), "sandbox");
 
-    assert.deepEqual(calls.map(sentMode), ["real", "sandbox"]);
+    const other = createModeLatch();
+
+    assert.equal(other("real"), "real");
+    assert.equal(other("sandbox"), "real", "nor does a re-render into test mode");
+  });
+
+  it("a guard latched at mount gets one refusal after the server flips, and asks for the reload", async () => {
+    // The server as the guards see it: a refresh flipped the session to real mode.
+    let sessionModeNow: "real" | "sandbox" = "sandbox";
+    const serverFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const refusal = modeRefusal(new Headers(init?.headers).get(MODE_HEADER), { sandbox: sessionModeNow === "sandbox" });
+
+      return refusal ?? new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    const latch = createModeLatch();
+    let fired = 0;
+    const wrapped = withModeHeader(serverFetch, latch("sandbox"), { origin: ORIGIN, onModeChanged: () => void fired++ });
+
+    assert.equal((await wrapped("/api/staff/members", { method: "POST" })).status, 200);
+
+    sessionModeNow = "real";
+    latch("real"); // the layout re-rendered with the new prop: ignored
+
+    const response = await wrapped("/api/staff/members", { method: "POST" });
+
+    assert.equal(response.status, 409);
+    assert.equal(fired, 1);
   });
 });
 
@@ -386,5 +416,57 @@ describe("handleModeChanged / readModeNotice", () => {
 
     assert.equal(readModeNotice(storage), MODE_NOTICE);
     assert.equal(readModeNotice(storage), null);
+  });
+});
+
+describe("handleModeChanged: the loop breaker", () => {
+  it("reloads once per chain: a second refusal soon after the reload keeps the notice and does not reload", () => {
+    const storage = memoryStorage();
+    let reloads = 0;
+    const reload = () => void reloads++;
+
+    assert.equal(handleModeChanged({ reload, storage, now: 1_000 }), "reloaded");
+    // The reloaded page's banner shows (and removes) the notice, then the new page is refused again.
+    assert.equal(readModeNotice(storage), MODE_NOTICE);
+    assert.equal(handleModeChanged({ reload, storage, now: 6_000 }), "loop");
+
+    assert.equal(reloads, 1);
+    assert.equal(storage.data.get(MODE_NOTICE_KEY), MODE_NOTICE, "the notice is kept");
+    assert.equal(storage.data.get(MODE_LOOP_ERROR_KEY), MODE_LOOP_ERROR);
+    assert.equal(readModeLoopError(storage), MODE_LOOP_ERROR);
+    assert.equal(readModeLoopError(storage), null, "the error is read once");
+  });
+
+  it("treats a refusal long after the last reload as a new chain", () => {
+    const storage = memoryStorage();
+    let reloads = 0;
+
+    handleModeChanged({ reload: () => void reloads++, storage, now: 1_000 });
+    readModeNotice(storage);
+    assert.equal(handleModeChanged({ reload: () => void reloads++, storage, now: 1_000 + 60_000 }), "reloaded");
+
+    assert.equal(reloads, 2);
+    assert.equal(readModeLoopError(storage), null);
+  });
+
+  it("detects the loop even when the banner never read the notice", () => {
+    const storage = memoryStorage();
+    let reloads = 0;
+
+    handleModeChanged({ reload: () => void reloads++, storage, now: 1_000 });
+    handleModeChanged({ reload: () => void reloads++, storage, now: 2_000 });
+
+    assert.equal(reloads, 1);
+    assert.equal(readModeLoopError(storage), MODE_LOOP_ERROR);
+  });
+
+  it("without usable storage it cannot remember, so it reloads (the server keeps refusing writes)", () => {
+    let reloads = 0;
+
+    handleModeChanged({ reload: () => void reloads++, storage: null, now: 1 });
+    handleModeChanged({ reload: () => void reloads++, storage: null, now: 2 });
+
+    assert.equal(reloads, 2);
+    assert.equal(readModeLoopError(null), null);
   });
 });
