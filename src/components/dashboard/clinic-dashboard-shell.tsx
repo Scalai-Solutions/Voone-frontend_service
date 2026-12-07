@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import type { VooneSession } from "@/lib/auth-shared";
 import { changeRequestRole } from "@/lib/change-request-guard";
 
-export type ClinicShellIcon = "overview" | "templates" | "members" | "scan" | "engage" | "reviews" | "settings";
+export type ClinicShellIcon = "overview" | "templates" | "members" | "scan" | "engage" | "settings";
 
 export interface ClinicShellNavItem {
   href: string;
@@ -30,7 +30,6 @@ const ICONS: Record<ClinicShellIcon, LucideIcon> = {
   members: Users,
   scan: ScanLine,
   engage: Bell,
-  reviews: Star,
   settings: Settings,
 };
 
@@ -38,11 +37,14 @@ export function ClinicDashboardShell({
   session,
   clinicName,
   navItems,
+  showReviews = false,
   children,
 }: {
   session: VooneSession;
   clinicName: string;
   navItems: ClinicShellNavItem[];
+  /** Opiniones, in the profile menu: only for clinics that switched the rating page on. */
+  showReviews?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -129,6 +131,7 @@ export function ClinicDashboardShell({
                 <div className="absolute right-0 top-[calc(100%+10px)] z-40 w-56 rounded-2xl border border-[#e3d5cd] bg-[#fffaf6] p-2 shadow-xl">
                   <Link href="/dashboard/settings" onClick={() => setProfileOpen(false)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><Settings className="h-4 w-4" /> Ajustes de perfil</Link>
                   <Link href="/dashboard/metrics" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><BarChart3 className="h-4 w-4" /> Métricas</Link>
+                  {showReviews ? <Link href="/dashboard/opiniones" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><Star className="h-4 w-4" /> Opiniones</Link> : null}
                   {changeRequestRole(session) ? <Link href="/dashboard/requests" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><ClipboardList className="h-4 w-4" /> Mis solicitudes</Link> : null}
                   <TutorialMenuItem onSelect={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]" />
                   <LogoutButton showLabel className="mt-1 w-full justify-start gap-2 rounded-xl border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-[#8e4d41] hover:bg-[#f4e8df]" variant="ghost" />

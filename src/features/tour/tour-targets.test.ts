@@ -7,7 +7,7 @@ import { CAMPAIGNS, MANUAL_MESSAGE_MAX } from "./tour-campaigns.ts";
 import { allTargetIds, chapterSeconds, chapterViews, HOME_ROUTE, nextChapterId, stepRoute, visibleSteps, TOUR_CHAPTERS } from "./tour-chapters.ts";
 
 /** The values `nav-${item.icon}` can take in the clinic shell (ClinicShellIcon). */
-const SHELL_ICONS = ["overview", "templates", "members", "scan", "engage", "reviews", "settings"];
+const SHELL_ICONS = ["overview", "templates", "members", "scan", "engage", "settings"];
 const SRC = join(import.meta.dirname, "..", "..");
 
 function sourceFiles(dir: string): string[] {

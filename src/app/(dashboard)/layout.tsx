@@ -19,12 +19,7 @@ import { getCurrentStaffClinic } from "@/lib/current-clinic";
 import { showsReviewFeedback } from "@/lib/review-feedback-server";
 
 const navItems: Array<
-  ClinicShellNavItem & {
-    roles: Role[];
-    permission?: Permission;
-    /** Shown only to clinics that switched the review request's rating page on. */
-    ratingPageOnly?: true;
-  }
+  ClinicShellNavItem & { roles: Role[]; permission?: Permission }
 > = [
   {
     href: "/dashboard/templates",
@@ -61,14 +56,6 @@ const navItems: Array<
     roles: ["owner", "manager", "staff"],
     permission: PERMISSIONS.notificationsSend,
   },
-  {
-    href: "/dashboard/opiniones",
-    label: "Opiniones",
-    icon: "reviews",
-    roles: ["owner", "manager", "staff"],
-    permission: PERMISSIONS.notificationsSend,
-    ratingPageOnly: true,
-  },
 ];
 
 export default async function DashboardLayout({
@@ -98,8 +85,7 @@ export default async function DashboardLayout({
   const visibleNavItems = navItems.filter(
     (item) =>
       hasRole(session, item.roles) &&
-      (!item.permission || hasPermission(session, item.permission)) &&
-      (!item.ratingPageOnly || showReviews),
+      (!item.permission || hasPermission(session, item.permission)),
   );
 
   return (
@@ -116,6 +102,8 @@ export default async function DashboardLayout({
         session={session}
         clinicName={clinic.name}
         navItems={visibleNavItems}
+        // Opiniones sits in the profile menu, only for clinics that switched the rating page on.
+        showReviews={showReviews}
       >
         <BillingBanner view={billing} canManage={session.role === "owner"} />
         {children}
