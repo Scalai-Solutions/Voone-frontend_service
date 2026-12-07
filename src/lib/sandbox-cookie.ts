@@ -15,6 +15,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const SANDBOX_COOKIE_NAME = "voone_sandbox";
 export const SANDBOX_COOKIE_MAX_AGE_SECONDS = 8 * 60 * 60;
+/**
+ * How far ahead of the verifier's clock the issuer's may be. Without it a replica whose clock is a
+ * little behind the issuer's reads a freshly issued cookie as "lives longer than 8 h", rejects it,
+ * and "enter" lands on the real dashboard.
+ */
+export const SANDBOX_COOKIE_CLOCK_SKEW_MS = 60_000;
 
 export type SandboxCookiePayload = {
   userId: string;
@@ -91,8 +97,14 @@ export const verifySandboxCookie = (
     return null;
   }
 
-  // Expired, or claiming a lifetime the enter route never issues.
-  if (expiresAt <= now || expiresAt > now + SANDBOX_COOKIE_MAX_AGE_SECONDS * 1000) return null;
+  // Expired, or claiming a lifetime the enter route never issues (give or take the issuer's clock
+  // being up to SANDBOX_COOKIE_CLOCK_SKEW_MS ahead of this one).
+  if (
+    expiresAt <= now ||
+    expiresAt > now + SANDBOX_COOKIE_MAX_AGE_SECONDS * 1000 + SANDBOX_COOKIE_CLOCK_SKEW_MS
+  ) {
+    return null;
+  }
 
   return { userId, realClinicId, twinId, twinSlug, expiresAt };
 };
@@ -112,3 +124,25 @@ export const sandboxCookieOptions = (
   secure: production,
   maxAge: clear ? 0 : SANDBOX_COOKIE_MAX_AGE_SECONDS,
 });
+
+/**
+ * The `Set-Cookie` value that clears the cookie, for a response built outside `cookies()` (the
+ * NextAuth route returns its own Response). Same attributes as `sandboxCookieOptions(.., clear)`.
+ */
+export const sandboxClearCookieHeader = (production: boolean): string =>
+  `${SANDBOX_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${production ? "; Secure" : ""}`;
+
+const ISSUED_SESSION = /^(__Secure-)?next-auth\.session-token=[^;\s]/;
+
+/**
+ * Whether a NextAuth response must also clear the sandbox cookie: always on sign-out, and on a
+ * sign-in callback that issued a session (so the same user logging in again within 8 h, after the
+ * session lapsed or from another device's leftover cookie, starts in real mode). A failed sign-in
+ * issues no session and leaves a live one, and its test mode, alone.
+ */
+export const nextAuthResponseClearsSandbox = (action: string | undefined, setCookies: string[]): boolean => {
+  if (action === "signout") return true;
+  if (action === "callback") return setCookies.some((cookie) => ISSUED_SESSION.test(cookie));
+
+  return false;
+};

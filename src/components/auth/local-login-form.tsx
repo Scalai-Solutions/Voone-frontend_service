@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { getSession, signIn } from "next-auth/react";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 
@@ -34,7 +33,6 @@ export function LocalLoginForm({
   authEnabled: boolean;
   callbackUrl?: string;
 }) {
-  const router = useRouter();
   const [identifier, setIdentifier] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -88,8 +86,10 @@ export function LocalLoginForm({
     const destination =
       callbackUrl ?? (session?.user?.role === "voone_admin" ? "/admin" : "/dashboard");
 
-    router.push(destination);
-    router.refresh();
+    // A FULL page load, not router.push + refresh: the React Query cache in the root providers
+    // holds the previous session's data (keys carry no clinic id), and the page latches the
+    // test-mode flag at mount, so nothing from before the login may survive into it.
+    window.location.assign(destination);
   }
 
   function submitRecovery() {

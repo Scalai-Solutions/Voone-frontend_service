@@ -3,8 +3,11 @@ import { createHmac } from "node:crypto";
 import { describe, it } from "node:test";
 
 import {
+  SANDBOX_COOKIE_CLOCK_SKEW_MS,
   SANDBOX_COOKIE_MAX_AGE_SECONDS,
   SANDBOX_COOKIE_NAME,
+  nextAuthResponseClearsSandbox,
+  sandboxClearCookieHeader,
   sandboxCookieOptions,
   signSandboxCookie,
   verifySandboxCookie,
@@ -98,13 +101,20 @@ describe("signSandboxCookie / verifySandboxCookie", () => {
     );
   });
 
-  it("rejects a cookie that claims to live longer than 8 h", () => {
+  it("rejects a cookie that claims to live longer than 8 h (beyond the clock-skew allowance)", () => {
     const value = signSandboxCookie(
-      payload({ expiresAt: NOW + SANDBOX_COOKIE_MAX_AGE_SECONDS * 1000 + 60_000 }),
+      payload({ expiresAt: NOW + SANDBOX_COOKIE_MAX_AGE_SECONDS * 1000 + 120_000 }),
       SECRET,
     );
 
     assert.equal(verifySandboxCookie(value, SECRET, NOW), null);
+  });
+
+  it("accepts a fresh cookie from an issuer whose clock is up to a minute ahead", () => {
+    const fresh = payload({ expiresAt: NOW + SANDBOX_COOKIE_MAX_AGE_SECONDS * 1000 + 30_000 });
+
+    assert.equal(SANDBOX_COOKIE_CLOCK_SKEW_MS, 60_000);
+    assert.deepEqual(verifySandboxCookie(signSandboxCookie(fresh, SECRET), SECRET, NOW), fresh);
   });
 
   it("rejects a cookie signed with another secret", () => {
@@ -149,6 +159,36 @@ describe("signSandboxCookie / verifySandboxCookie", () => {
       "null",
     ]) {
       assert.equal(verifySandboxCookie(sign(body), SECRET, NOW), null, `accepted ${body}`);
+    }
+  });
+});
+
+describe("clearing the cookie on the NextAuth routes", () => {
+  it("the clearing header replaces the cookie with the same attributes and no lifetime", () => {
+    assert.equal(
+      sandboxClearCookieHeader(true),
+      "voone_sandbox=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure",
+    );
+    assert.equal(sandboxClearCookieHeader(false), "voone_sandbox=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
+  });
+
+  it("signing out always clears it", () => {
+    assert.equal(nextAuthResponseClearsSandbox("signout", []), true);
+  });
+
+  it("a sign-in clears it only when it issued a session (a failed attempt leaves a live session alone)", () => {
+    const issued = "next-auth.session-token=eyJabc; Path=/; HttpOnly; SameSite=Lax";
+    const issuedSecure = "__Secure-next-auth.session-token=eyJabc; Path=/; HttpOnly; Secure";
+
+    assert.equal(nextAuthResponseClearsSandbox("callback", [issued]), true);
+    assert.equal(nextAuthResponseClearsSandbox("callback", ["next-auth.csrf-token=x; Path=/", issuedSecure]), true);
+    assert.equal(nextAuthResponseClearsSandbox("callback", []), false);
+    assert.equal(nextAuthResponseClearsSandbox("callback", ["next-auth.session-token=; Path=/; Max-Age=0"]), false);
+  });
+
+  it("no other NextAuth action touches it", () => {
+    for (const action of ["session", "csrf", "providers", "signin", "error", undefined]) {
+      assert.equal(nextAuthResponseClearsSandbox(action, ["next-auth.session-token=eyJabc; Path=/"]), false, String(action));
     }
   });
 });
