@@ -77,6 +77,7 @@ describe("sandboxUi: the banner and every hidden surface follow the session only
     assert.equal(ui.hidePassword, false);
     assert.equal(ui.hidePublicLinks, false);
     assert.equal(ui.hideVooneTickets, false);
+    assert.equal(ui.hideDeactivation, false);
   });
 
   for (const status of [available, unavailable, null]) {
@@ -89,6 +90,7 @@ describe("sandboxUi: the banner and every hidden surface follow the session only
       assert.equal(ui.hidePassword, true);
       assert.equal(ui.hidePublicLinks, true);
       assert.equal(ui.hideVooneTickets, true);
+      assert.equal(ui.hideDeactivation, true);
     });
   }
 
@@ -208,43 +210,68 @@ describe("GOOGLE_PREVIEW_TEXT", () => {
 });
 
 describe("makeTestMember", () => {
+  const SEED = 1_800_000_000_000_123;
+
   it("is plausible and Spanish", () => {
-    assert.deepEqual(makeTestMember(17), {
-      name: "Prueba Cliente 17",
-      email: "prueba+17@example.test",
-      phone: makeTestMember(17).phone,
-    });
-    assert.match(makeTestMember(17).phone, /^\+34[67]\d{8}$/);
+    const member = makeTestMember(17, SEED);
+
+    assert.equal(member.name, "Prueba Cliente 17");
+    assert.equal(member.email, `prueba+17-${SEED.toString(36)}@example.test`);
+    assert.match(member.phone, /^\+34[67]\d{8}$/);
   });
 
-  it("is deterministic for a given n", () => {
-    assert.deepEqual(makeTestMember(5), makeTestMember(5));
+  it("is deterministic for the same n and seed", () => {
+    assert.deepEqual(makeTestMember(5, SEED), makeTestMember(5, SEED));
   });
 
-  it("is unique in name, email and phone for every n up to 10000, and every phone is a Spanish mobile", () => {
-    const names = new Set<string>();
+  it("the same n with another seed is another member (email and phone), so a reused number never answers as an existing one", () => {
+    const a = makeTestMember(3, SEED);
+    const b = makeTestMember(3, SEED + 1);
+
+    assert.equal(a.name, b.name);
+    assert.notEqual(a.email, b.email);
+    assert.notEqual(a.phone, b.phone);
+  });
+
+  it("10000 consecutive seeds give 10000 different emails and phones, every phone a Spanish mobile", () => {
     const emails = new Set<string>();
     const phones = new Set<string>();
 
-    for (let n = 1; n <= 10_000; n += 1) {
-      const member = makeTestMember(n);
+    for (let i = 0; i < 10_000; i += 1) {
+      const member = makeTestMember(1, SEED + i);
 
-      assert.match(member.phone, /^\+34[67]\d{8}$/, `phone of ${n}`);
-      assert.match(member.email, /^prueba\+\d+@example\.test$/, `email of ${n}`);
-      assert.ok(member.name.length >= 2 && member.name.length <= 64, `name of ${n}`);
-      names.add(member.name);
+      assert.match(member.phone, /^\+34[67]\d{8}$/, `phone of seed +${i}`);
+      assert.match(member.email, /^prueba\+1-[0-9a-z]+@example\.test$/, `email of seed +${i}`);
       emails.add(member.email);
       phones.add(member.phone);
     }
 
-    assert.equal(names.size, 10_000);
     assert.equal(emails.size, 10_000);
     assert.equal(phones.size, 10_000);
   });
 
+  it("names stay unique and within the backend's limit for every n up to 10000", () => {
+    const names = new Set<string>();
+
+    for (let n = 1; n <= 10_000; n += 1) {
+      const member = makeTestMember(n, SEED);
+
+      assert.ok(member.name.length >= 2 && member.name.length <= 64, `name of ${n}`);
+      names.add(member.name);
+    }
+
+    assert.equal(names.size, 10_000);
+  });
+
   it("refuses a number that is not a positive integer", () => {
     for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      assert.throws(() => makeTestMember(bad), RangeError);
+      assert.throws(() => makeTestMember(bad, SEED), RangeError);
+    }
+  });
+
+  it("refuses a seed that is not a non-negative safe integer", () => {
+    for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 2]) {
+      assert.throws(() => makeTestMember(1, bad), RangeError);
     }
   });
 });

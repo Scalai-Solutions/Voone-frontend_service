@@ -20,7 +20,8 @@ import { makeTestMember } from "@/lib/sandbox-ui";
  * never goes back below the last number it used, so two quick clicks cannot make the same member.
  * Null means the count is not known yet: the button waits, because a repeated number would answer
  * as the existing member (the backend answers a new member and an existing one identically) and
- * look like a success that created nothing. A gap left by a deleted member can still repeat one.
+ * look like a success that created nothing. A gap left by a deleted member can repeat a NUMBER
+ * (the display name), but never the email or phone: those carry a per-click seed.
  */
 export function TestMemberCreator({ nextNumber }: { nextNumber: number | null }) {
   const lastUsed = React.useRef(0);
@@ -39,7 +40,8 @@ export function TestMemberCreator({ nextNumber }: { nextNumber: number | null })
     const n = Math.max(nextNumber, lastUsed.current + 1);
 
     lastUsed.current = n;
-    mutation.mutate(makeTestMember(n));
+    // A fresh seed per click: the email and phone must never match an existing member.
+    mutation.mutate(makeTestMember(n, Date.now() * 1000 + Math.floor(Math.random() * 1000)));
   };
 
   const failure = mutation.error

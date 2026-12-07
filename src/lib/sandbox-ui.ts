@@ -33,6 +33,8 @@ export interface SandboxUi {
   hidePublicLinks: boolean;
   /** The general Voone-ticket panels (rewards, levels, others). The treatments editor's stays. */
   hideVooneTickets: boolean;
+  /** "Desactivar centro" in Ajustes: a mailto to Voone support, a real-world action. */
+  hideDeactivation: boolean;
   /** Keys the tutorial's saved progress: the session's clinic, so real and test progress are apart. */
   tourScope: string;
   /** Only the real scope may fall back to the progress saved before the scope existed. */
@@ -52,6 +54,7 @@ export const sandboxUi = (session: UiSession, status: SandboxStatus | null): San
     hidePassword: inSandbox,
     hidePublicLinks: inSandbox,
     hideVooneTickets: inSandbox,
+    hideDeactivation: inSandbox,
     tourScope: session.clinicId,
     tourReadsLegacy: !inSandbox,
   };
@@ -136,20 +139,30 @@ export interface TestMember {
 }
 
 /**
- * A made-up member for test mode, from a number. Pure and deterministic: the same n gives the same
- * member, and n up to 10000 (and far beyond) never repeats a name, an email or a phone. The phone
- * is a Spanish mobile (+34, then 6 or 7, then eight digits): `+346` followed by `50000000 + n`
- * padded to eight digits, so it is valid wherever a real one is, and the email uses the reserved
- * `.test` domain, so nothing can ever be delivered to it.
+ * A made-up member for test mode, from a number and a seed. Pure and deterministic: the same n and
+ * seed give the same member. `n` names it ("Prueba Cliente n"); the seed makes the email and phone
+ * unique per click, because the backend answers a sign-up whose email OR phone matches an existing
+ * member as that member (a reused number, after a test member was deleted, looked like a success
+ * that created nothing). Callers pass a fresh seed per click (time plus random digits).
+ *
+ * The phone is a Spanish mobile (+34, then 6 or 7, then eight digits) taken from the seed's last
+ * 2e8 values, so consecutive seeds never repeat one, and the email uses the reserved `.test` domain,
+ * so nothing can ever be delivered to it.
  */
-export const makeTestMember = (n: number): TestMember => {
+export const makeTestMember = (n: number, seed: number): TestMember => {
   if (!Number.isInteger(n) || n < 1) {
     throw new RangeError("makeTestMember needs a positive whole number");
   }
 
+  if (!Number.isSafeInteger(seed) || seed < 0) {
+    throw new RangeError("makeTestMember needs a non-negative safe integer seed");
+  }
+
+  const digits = seed % 200_000_000;
+
   return {
     name: `Prueba Cliente ${n}`,
-    email: `prueba+${n}@example.test`,
-    phone: `+346${String(50_000_000 + n).padStart(8, "0")}`,
+    email: `prueba+${n}-${seed.toString(36)}@example.test`,
+    phone: `+34${digits % 2 === 0 ? 6 : 7}${String(Math.floor(digits / 2)).padStart(8, "0")}`,
   };
 };

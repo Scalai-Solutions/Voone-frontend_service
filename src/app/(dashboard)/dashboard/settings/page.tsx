@@ -74,6 +74,8 @@ export default async function SettingsPage() {
             <MembersCsvExport />
           </SettingsSection>
 
+          {/* A request to Voone support to deactivate the centre is a real-world action: not from test mode. */}
+          {ui?.hideDeactivation ? null : (
           <section className="rounded-3xl border border-[#d86d5e]/35 bg-[#fff7f5] p-5">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#b94135] text-white"><AlertTriangle className="h-5 w-5" /></span>
@@ -85,6 +87,7 @@ export default async function SettingsPage() {
               </div>
             </div>
           </section>
+          )}
         </div>
 
         <aside className="space-y-5 xl:sticky xl:top-24 xl:self-start">
