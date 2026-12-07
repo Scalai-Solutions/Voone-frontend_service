@@ -1,5 +1,6 @@
 "use client";
 
+import { BillingMenuItem } from "@/components/billing/manage-billing-button";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -37,11 +38,14 @@ export function ClinicDashboardShell({
   session,
   clinicName,
   navItems,
+  canManageBilling = false,
   children,
 }: {
   session: VooneSession;
   clinicName: string;
   navItems: ClinicShellNavItem[];
+  /** The owner of a centre whose billing is on: shows "Facturación" in the profile menu. */
+  canManageBilling?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -129,6 +133,7 @@ export function ClinicDashboardShell({
                   <Link href="/dashboard/settings" onClick={() => setProfileOpen(false)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><Settings className="h-4 w-4" /> Ajustes de perfil</Link>
                   <Link href="/dashboard/metrics" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><BarChart3 className="h-4 w-4" /> Métricas</Link>
                   {changeRequestRole(session) ? <Link href="/dashboard/requests" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><ClipboardList className="h-4 w-4" /> Mis solicitudes</Link> : null}
+                  {canManageBilling ? <BillingMenuItem className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df] disabled:opacity-60" /> : null}
                   <TutorialMenuItem onSelect={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]" />
                   <LogoutButton showLabel className="mt-1 w-full justify-start gap-2 rounded-xl border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-[#8e4d41] hover:bg-[#f4e8df]" variant="ghost" />
                 </div>
