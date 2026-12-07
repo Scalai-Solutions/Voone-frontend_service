@@ -10,6 +10,7 @@ import {
   type Role,
   type VooneSession,
 } from "@/lib/auth-shared";
+import { DEV_SEED_CLINIC, envLoginClinic } from "@/lib/dev-auth-clinic";
 import { SANDBOX_COOKIE_NAME, verifySandboxCookie } from "@/lib/sandbox-cookie";
 import { overlaySandbox } from "@/lib/sandbox-session";
 export {
@@ -52,8 +53,8 @@ export async function getMockSession(): Promise<VooneSession> {
     // The id has to be the real one: template writes are scoped by clinic id, and a
     // placeholder here meant every one of them failed — silently, while the API client
     // still fell back to mock data on error.
-    clinicId: "00000000-0000-4000-8000-0000000a0001",
-    clinicSlug: "aurea",
+    clinicId: DEV_SEED_CLINIC.clinicId,
+    clinicSlug: DEV_SEED_CLINIC.clinicSlug,
     name:
       role === "voone_admin" ? "Administrador Voone" : "Equipo Clínica Aurea",
   };
@@ -168,8 +169,10 @@ const configuredAccounts = () => {
         email: clinicEmail,
         role: parseRole(process.env.VOONE_DEV_AUTH_ROLE),
         permissions: [],
-        clinicId: process.env.VOONE_DEV_AUTH_CLINIC_ID ?? "clinic-aurea",
-        clinicSlug: process.env.VOONE_DEV_AUTH_CLINIC_SLUG ?? "aurea",
+        // No guessed fallback: every staff call sends this id as x-voone-clinic-id, and a
+        // wrong one (the old "clinic-aurea") made every call 403. Needs both
+        // VOONE_DEV_AUTH_CLINIC_ID and VOONE_DEV_AUTH_CLINIC_SLUG; see envLoginClinic.
+        ...envLoginClinic(process.env),
       },
     });
   }
