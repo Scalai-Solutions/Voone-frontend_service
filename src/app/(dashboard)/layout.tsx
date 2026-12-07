@@ -95,6 +95,7 @@ export default async function DashboardLayout({
         session={session}
         clinicName={clinic.name}
         navItems={visibleNavItems}
+        canManageBilling={session.role === "owner" && billing?.enabled === true}
       >
         <BillingBanner view={billing} canManage={session.role === "owner"} />
         {children}
