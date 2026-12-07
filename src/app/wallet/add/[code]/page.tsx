@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 
+import { GooglePreviewNote } from "@/components/dashboard/google-preview-note";
 import type { Member, MemberPassWallet } from "@/lib/api-client";
 import { resolveWalletInstallUrl } from "@/lib/wallet-links";
 import { formatPoints } from "@/lib/points";
@@ -110,6 +111,7 @@ export default async function WalletAddPage(context: { params: Promise<{ code: s
                 <div className="w-full rounded-2xl border border-dashed border-[#d8c8bc] px-4 py-3 text-center text-sm text-[#806d63]">Apple Wallet no está disponible para este pase. Pídeselo al equipo de recepción.</div>
               )}
             </div>
+            <GooglePreviewNote googlePreview={payload.wallet.googlePreview} className="mx-auto mt-4 max-w-[286px] text-center text-[0.72rem] leading-5 text-[#7d746b]" />
           </div>
 
           <details className="group mx-auto mt-9 max-w-[248px] text-left">

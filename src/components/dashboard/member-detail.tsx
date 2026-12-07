@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Plus, WalletCards } from "lucide-react";
 
 import { QrCode } from "@/components/shared/qr-code";
+import { GooglePreviewNote } from "@/components/dashboard/google-preview-note";
 import { ProgramVisitPanel } from "@/components/dashboard/program-visit-panel";
 import { WalletStatusBadges } from "@/components/shared/status-badges";
 import { Button } from "@/components/ui/button";
@@ -449,6 +450,7 @@ function ReaddCard({
 }) {
   const { apiBase } = useStaffScope();
   const [url, setUrl] = useState<string | null>(null);
+  const [googlePreview, setGooglePreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -457,7 +459,10 @@ function ReaddCard({
     setProblem(null);
 
     try {
-      setUrl((await getMemberPassLink(memberId, apiBase)).addToWalletUrl);
+      const link = await getMemberPassLink(memberId, apiBase);
+
+      setUrl(link.addToWalletUrl);
+      setGooglePreview(link.googlePreview === true);
     } catch {
       setProblem("No se ha podido generar el enlace. Inténtalo de nuevo.");
     } finally {
@@ -486,6 +491,7 @@ function ReaddCard({
             Pide al cliente que escanee el código con la cámara del móvil y
             pulse «Añadir a Wallet».
           </p>
+          <GooglePreviewNote googlePreview={googlePreview} />
           <Button
             type="button"
             variant="outline"

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Check, Copy, Mail, QrCode, WalletCards } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
+import { GooglePreviewNote } from "@/components/dashboard/google-preview-note";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -59,7 +60,8 @@ export function MemberForm() {
       setEmailNotice(detail ?? "El envío por email todavía no está configurado. Usa el QR o copia el enlace para compartir el pase.");
     },
     onSuccess: (result) => {
-      setEmailNotice(`Email enviado a ${result.email}.`);
+      // Test mode never mails anyone: the backend answers "skipped" and the QR and link above stay.
+      setEmailNotice(result.status === "skipped" ? "En modo prueba no se envían emails: usa el QR o copia el enlace." : `Email enviado a ${result.email}.`);
     },
   });
 
@@ -187,6 +189,7 @@ export function MemberForm() {
                     {emailNotice ? <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">{emailNotice}</p> : null}
                   </div>
                 </div>
+                <GooglePreviewNote googlePreview={issuedPass.wallet.googlePreview} />
                 <div className="grid gap-2 text-sm sm:grid-cols-2">
                   <div className="rounded-md bg-muted/50 p-3"><QrCode className="mr-2 inline h-4 w-4" />Google Wallet: {issuedPass.wallet.passes.google.available ? "listo" : "no disponible"}</div>
                   <div className="rounded-md bg-muted/50 p-3"><QrCode className="mr-2 inline h-4 w-4" />Apple Wallet: {issuedPass.wallet.passes.apple.available ? "listo" : "no disponible"}</div>

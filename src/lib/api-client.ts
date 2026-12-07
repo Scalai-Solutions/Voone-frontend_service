@@ -280,6 +280,8 @@ export interface MemberPassWallet {
   addToWalletUrl: string | null;
   code: string | null;
   passes: Record<WalletProvider, { available: boolean; url: string | null }>;
+  /** Test mode while Google Wallet is in demo mode: only the Apple pass was issued. */
+  googlePreview?: boolean;
 }
 
 export interface StaffMemberPassResult {
@@ -288,8 +290,11 @@ export interface StaffMemberPassResult {
 }
 
 export interface SendMemberPassEmailResult {
-  status: "sent";
-  email: string;
+  /** "skipped": test mode never sends an email; the link and passes come back to show instead. */
+  status: "sent" | "skipped";
+  email: string | null;
+  addToWalletUrl?: string;
+  googlePreview?: boolean;
 }
 
 export interface Treatment {
@@ -1732,6 +1737,8 @@ export async function addMemberAsStaff(input: {
 
 export interface MemberPassLinkResult {
   addToWalletUrl: string;
+  /** Test mode while Google Wallet is in demo mode: only the Apple pass was issued. */
+  googlePreview?: boolean;
 }
 
 /** The link a member opens to add their card again, for reception to show as a QR. */

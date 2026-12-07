@@ -24,6 +24,12 @@ interface CenterViewProps {
   canEdit: boolean;
   /** May ask Voone for changes to services, rewards and levels: the owner or a manager. */
   canRequest: boolean;
+  /**
+   * Test mode: the general Voone-ticket panels (rewards, levels, referrals) are hidden because the
+   * backend refuses a change that waits for Voone staff. The treatments editor keeps its panel:
+   * its edits are applied at once and stay allowed.
+   */
+  hideVooneTickets?: boolean;
 }
 
 const CENTER_TABS = ["tratamientos", "recompensas", "niveles", "referidos", "tarjeta"] as const;
@@ -144,7 +150,10 @@ function toTierRows(milestone: MilestoneRewardsInput | undefined): SetupItem[] {
   ];
 }
 
-export function CenterView({ canEdit, canRequest }: CenterViewProps) {
+export function CenterView({ canEdit, canRequest, hideVooneTickets = false }: CenterViewProps) {
+  const canTicket = canRequest && !hideVooneTickets;
+  // In test mode there is nobody to ask, so the descriptions do not tell the reader to request a change.
+  const askSuffix = hideVooneTickets ? "" : " Para cambiarlos, solicita un cambio.";
   const currentClinic = useCurrentClinic();
   const clinic = currentClinic.data;
   const [urlTab, setTab] = useUrlTab<CenterTab>(CENTER_TABS, "tratamientos");
@@ -191,10 +200,10 @@ export function CenterView({ canEdit, canRequest }: CenterViewProps) {
       </div>
 
       {tab === "tratamientos" ? <TreatmentsEditor canEdit={canEdit} canRequest={canRequest} /> : null}
-      {tab === "recompensas" ? (programFailed ? <ProgramLoadError /> : <SetupList key={`rewards-${rewardRowsKey}`} title="Recompensas" description="Premios y beneficios de tu programa de fidelización. Para cambiarlos, solicita un cambio." requestKind="reward" nameLabel="Premio o ventaja" valueLabel="Total gastado por el cliente" initialRows={rewardRowsFromClinic} canRequest={canRequest} isLoading={currentClinic.isPending || programLoading} />) : null}
-      {tab === "niveles" ? (programFailed ? <ProgramLoadError /> : <SetupList key={`tiers-${tierRowsKey}`} title="Niveles" description="Niveles del programa y requisitos de acceso. Para cambiarlos, solicita un cambio." requestKind="level" nameLabel="Nivel" valueLabel={liveProgram ? "Puntos" : "Requisito (gasto · puntos)"} initialRows={tierRowsFromClinic} canRequest={canRequest} isLoading={currentClinic.isPending || programLoading} />) : null}
+      {tab === "recompensas" ? (programFailed ? <ProgramLoadError /> : <SetupList key={`rewards-${rewardRowsKey}`} title="Recompensas" description={`Premios y beneficios de tu programa de fidelización.${askSuffix}`} requestKind="reward" nameLabel="Premio o ventaja" valueLabel="Total gastado por el cliente" initialRows={rewardRowsFromClinic} canRequest={canTicket} isLoading={currentClinic.isPending || programLoading} />) : null}
+      {tab === "niveles" ? (programFailed ? <ProgramLoadError /> : <SetupList key={`tiers-${tierRowsKey}`} title="Niveles" description={`Niveles del programa y requisitos de acceso.${askSuffix}`} requestKind="level" nameLabel="Nivel" valueLabel={liveProgram ? "Puntos" : "Requisito (gasto · puntos)"} initialRows={tierRowsFromClinic} canRequest={canTicket} isLoading={currentClinic.isPending || programLoading} />) : null}
 
-      {tab === "referidos" ? (programFailed ? <ProgramLoadError /> : <SetupList key={`referrals-${referralRowsKey}`} title="Programa de referidos" description="Premios para quien recomienda tu centro, que se desbloquean con el primer tratamiento de pago de la persona recomendada. Para cambiarlos, solicita un cambio." requestKind="referral" nameLabel="Referido y premio" valueLabel="Ingresos generados (mín.)" initialRows={referralRows} canRequest={canRequest} isLoading={currentClinic.isPending || programLoading} />) : null}
+      {tab === "referidos" ? (programFailed ? <ProgramLoadError /> : <SetupList key={`referrals-${referralRowsKey}`} title="Programa de referidos" description={`Premios para quien recomienda tu centro, que se desbloquean con el primer tratamiento de pago de la persona recomendada.${askSuffix}`} requestKind="referral" nameLabel="Referido y premio" valueLabel="Ingresos generados (mín.)" initialRows={referralRows} canRequest={canTicket} isLoading={currentClinic.isPending || programLoading} />) : null}
 
       {tab === "tarjeta" && clinic?.template?.id ? (
         <div className="mt-4 rounded-3xl border border-[#e2d5cc] bg-white/80 p-6">

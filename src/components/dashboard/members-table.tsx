@@ -6,6 +6,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Download, Filter, Pencil, Plus
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { TestMemberCreator } from "@/components/dashboard/test-member-creator";
 import { EmptyState } from "@/components/shared/page-kit";
 import { LuxuryLoading } from "@/components/shared/luxury-loading";
 import { useCurrentClinic } from "@/features/clinics/api/useCurrentClinic";
@@ -71,7 +72,12 @@ const formatDate = (value: string | null) =>
 
 const MEMBER_TABS = ["personas", "audiencias"] as const;
 
-export function MembersTable() {
+/**
+ * `testMode`: the dashboard is in test mode ("Modo prueba"). There is no public sign-up there, so
+ * "Añadir persona" (which leads to the QR page) gives way to "Crear miembro de prueba". The members
+ * screens are also mounted by the admin portal, which never sets it.
+ */
+export function MembersTable({ testMode = false }: { testMode?: boolean }) {
   const scope = useStaffScope();
   const { membersHref } = scope;
   const [tab, setTab] = useUrlTab(MEMBER_TABS, "personas");
@@ -177,11 +183,15 @@ export function MembersTable() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <MemberTotal total={clinicTotal} loading={tiers.isLoading} />
+          {testMode ? null : (
           <Link href={`${membersHref}/new`} className="inline-flex items-center gap-2 rounded-full bg-[#b8864b] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#9e6d3d]">
             <Plus size={17} /> Añadir persona
           </Link>
+          )}
         </div>
       </div>
+
+      {testMode ? <TestMemberCreator nextNumber={(clinicTotal ?? 0) + 1} /> : null}
 
       <div className="flex gap-2 border-b border-[#ded1c8]">
         <button onClick={() => setTab("personas")} className={cn("rounded-t-xl px-5 py-3 text-sm font-semibold", tab === "personas" ? "border-b-2 border-[#9e6740] text-[#75462f]" : "text-[#927e72]")}> 
@@ -228,7 +238,7 @@ export function MembersTable() {
           {rows.length === 0 && !isSearching ? (
             filtered
               ? <EmptyState title="Sin resultados" message="No hay miembros que coincidan con la búsqueda actual." />
-              : <div data-tour="members-list" data-tour-empty=""><EmptyState title="Aún no hay miembros" message="Cuando alguien se dé de alta en tu club aparecerá aquí." action={{ href: `${membersHref}/new`, label: "Añadir persona" }} /></div>
+              : <div data-tour="members-list" data-tour-empty=""><EmptyState title="Aún no hay miembros" message={testMode ? "Crea un miembro de prueba para empezar." : "Cuando alguien se dé de alta en tu club aparecerá aquí."} action={testMode ? undefined : { href: `${membersHref}/new`, label: "Añadir persona" }} /></div>
           ) : null}
 
           {rows.length > 0 ? <div data-tour="members-list" className={cn("overflow-hidden rounded-3xl border border-[#e2d5cc] bg-white/80 transition-opacity", members.isPlaceholderData && members.isFetching ? "opacity-60" : "opacity-100")} aria-busy={members.isFetching}>

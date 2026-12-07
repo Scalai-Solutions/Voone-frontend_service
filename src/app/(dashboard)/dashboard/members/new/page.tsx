@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { TestMemberCreator } from "@/components/dashboard/test-member-creator";
 import { SignupQrPanel } from "@/components/dashboard/signup-qr-panel";
 import { PageHeader } from "@/components/shared/page-kit";
 import { getClinicClubUrl, getClinicSignupUrl } from "@/lib/app-url";
 import { PERMISSIONS, getCurrentSession, hasPermission } from "@/lib/auth";
 import { getCurrentStaffClinic } from "@/lib/current-clinic";
+import { SANDBOX_UNAVAILABLE_TEXT, sandboxUi } from "@/lib/sandbox-ui";
 
 export default async function NewMemberPage() {
   const session = await getCurrentSession();
@@ -16,6 +18,20 @@ export default async function NewMemberPage() {
 
   if (!hasPermission(session, PERMISSIONS.membersManage)) {
     redirect("/dashboard");
+  }
+
+  // Test mode has no public sign-up or club page: members are made with "Crear miembro de prueba".
+  if (sandboxUi(session, null).hidePublicLinks) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Miembros" title="Alta de miembros" description="En modo prueba no hay enlace ni QR de alta pública: crea miembros de prueba desde aquí." />
+        <section className="rounded-3xl border border-[#e2d5cc] bg-white/80 p-6 text-[#2e2421]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#b7874a]">Alta por QR</p>
+          <p className="mt-2 text-sm text-[#806d63]">{SANDBOX_UNAVAILABLE_TEXT}</p>
+        </section>
+        <TestMemberCreator />
+      </div>
+    );
   }
 
   const clinic = await getCurrentStaffClinic();

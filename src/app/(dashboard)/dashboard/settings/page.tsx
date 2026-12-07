@@ -6,6 +6,7 @@ import { RolePermissionsManager } from "@/components/dashboard/role-permissions-
 import { PERMISSIONS, getCurrentSession, hasPermission } from "@/lib/auth";
 import { getCurrentStaffClinic } from "@/lib/current-clinic";
 import { formatRole } from "@/lib/roles";
+import { SANDBOX_UNAVAILABLE_TEXT, sandboxUi } from "@/lib/sandbox-ui";
 
 const ownerFor = (clinic: Awaited<ReturnType<typeof getCurrentStaffClinic>>) =>
   clinic.users.find((user) => user.role.toUpperCase() === "OWNER") ?? clinic.users[0];
@@ -18,6 +19,8 @@ export default async function SettingsPage() {
     { label: "Email", value: owner?.email ?? "Sin email guardado" },
     { label: "Rol", value: session ? formatRole(session.role) : "Sin rol guardado" },
   ];
+  // Test mode: the backend refuses a password change and team changes, so their forms are not shown.
+  const ui = session ? sandboxUi(session, null) : null;
   const canManageTeam = hasPermission(session, PERMISSIONS.teamManage);
   const canEditClinic = hasPermission(session, PERMISSIONS.clinicEdit);
 
@@ -53,12 +56,12 @@ export default async function SettingsPage() {
           </SettingsSection>
 
           <SettingsSection eyebrow="Seguridad" title="Acceso y contraseña" icon={ShieldCheck}>
-            <PasswordChangeForm />
+            {ui?.hidePassword ? <UnavailableInSandbox /> : <PasswordChangeForm />}
           </SettingsSection>
 
           {canManageTeam ? (
             <SettingsSection eyebrow="Equipo" title="Cuentas asociadas" icon={UsersRound} tourId="settings-team">
-              <RolePermissionsManager initialClinic={clinic} />
+              {ui?.hideTeam ? <UnavailableInSandbox /> : <RolePermissionsManager initialClinic={clinic} />}
             </SettingsSection>
           ) : null}
 
@@ -107,6 +110,10 @@ function SettingsSection({ eyebrow, title, icon: Icon, tourId, children }: { eye
       <div className="mt-5">{children}</div>
     </section>
   );
+}
+
+function UnavailableInSandbox() {
+  return <p className="rounded-2xl bg-[#fffaf6] px-4 py-3 text-sm text-[#806d63]">{SANDBOX_UNAVAILABLE_TEXT}</p>;
 }
 
 function InfoField({ label, value }: { label: string; value: string }) {
