@@ -41,6 +41,12 @@ describe("notification templates", () => {
     );
   });
 
+  it("previews the rating page link with an example of a client's own link", () => {
+    const values = sampleValues("Sol", clinic);
+
+    assert.match(renderPreview("{feedback_link}", values), /^https:\/\/\S+\/opina\/\S+$/);
+  });
+
   it("flags variables the event does not offer", () => {
     assert.deepEqual(
       unknownVariables("{first_name} {nope} {nope}", ["first_name"]),

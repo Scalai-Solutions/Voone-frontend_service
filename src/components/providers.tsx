@@ -29,10 +29,13 @@ export function AppProviders({
   );
 
   // The switcher is a staff-facing development aid. /alta/* is the public page a client
-  // scans at reception, and a role picker floating over it is both confusing and a hint
-  // that there is an admin surface to go looking for.
+  // scans at reception, and /opina/* the rating page their review message links to; a role
+  // picker floating over either is both confusing and a hint that there is an admin surface
+  // to go looking for.
   const pathname = usePathname();
-  const isPublicRoute = pathname?.startsWith("/alta") ?? false;
+  const isPublicRoute = ["/alta", "/opina"].some(
+    (prefix) => pathname?.startsWith(prefix) ?? false,
+  );
 
   return (
     <QueryClientProvider client={queryClient}>

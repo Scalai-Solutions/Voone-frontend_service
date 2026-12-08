@@ -18,6 +18,7 @@ import {
 import { changeRequestRole } from "@/lib/change-request-guard";
 import { getClinicBilling } from "@/lib/billing-server";
 import { getCurrentStaffClinic } from "@/lib/current-clinic";
+import { showsReviewFeedback } from "@/lib/review-feedback-server";
 import { sessionMode } from "@/lib/sandbox-mode";
 import { getSandboxStatus } from "@/lib/sandbox-server";
 import { sandboxUi } from "@/lib/sandbox-ui";
@@ -78,6 +79,11 @@ export default async function DashboardLayout({
     );
   }
 
+  // Started before the other reads and awaited after them, so it adds no wait of its own.
+  // It never rejects (a failed read hides the entry).
+  const ratingPageUsed = hasPermission(session, PERMISSIONS.notificationsSend)
+    ? showsReviewFeedback(session)
+    : Promise.resolve(false);
   const clinic = await getCurrentStaffClinic();
   // Test mode ("Modo prueba"): what it hides depends on the session alone, so the billing read is
   // skipped in a sandbox (the twin has no billing). The status is asked of the real clinic and is
@@ -87,6 +93,7 @@ export default async function DashboardLayout({
     getSandboxStatus(session.role),
   ]);
   const ui = sandboxUi(session, sandboxStatus);
+  const showReviews = await ratingPageUsed;
   const visibleNavItems = navItems.filter(
     (item) =>
       hasRole(session, item.roles) &&
@@ -116,6 +123,8 @@ export default async function DashboardLayout({
         session={session}
         clinicName={clinic.name}
         navItems={visibleNavItems}
+        // Opiniones sits in the profile menu, only for clinics that switched the rating page on.
+        showReviews={showReviews}
         canManageBilling={!ui.hideBilling && session.role === "owner" && billing?.enabled === true}
         canEnterSandbox={ui.showToggle}
       >

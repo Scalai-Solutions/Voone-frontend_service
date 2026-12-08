@@ -17,6 +17,12 @@ import type {
 } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
+import {
+  allowedVariables,
+  offersRatingPage,
+  originalCopy,
+  ratingPageOn,
+} from "../rating-page";
 import { errorText } from "../settings-api";
 import {
   VARIABLE_LABELS,
@@ -27,6 +33,7 @@ import {
 } from "../template";
 import { DeactivationDialog } from "./deactivation-dialog";
 import { PushPreview } from "./push-preview";
+import { RatingPageSettings } from "./rating-page-settings";
 
 type Save = (patch: NotificationSettingsPatch) => Promise<unknown>;
 type Notice = { ok: boolean; text: string } | null;
@@ -273,11 +280,12 @@ function TimingEditor({
 
 /** Header and body inputs with chips that insert the {variables} the event offers. */
 function CopyEditor({
-  entry,
+  variables,
   draft,
   onChange,
 }: {
-  entry: AutomationCatalogEntry;
+  /** The event's variables, plus the rating page's while that is on. */
+  variables: string[];
   draft: AutomationSetting;
   onChange: (next: AutomationSetting) => void;
 }) {
@@ -285,8 +293,8 @@ function CopyEditor({
   const bodyRef = React.useRef<HTMLTextAreaElement>(null);
   const lastFocused = React.useRef<"header" | "body">("body");
   const unknown = [
-    ...unknownVariables(draft.header, entry.variables),
-    ...unknownVariables(draft.body, entry.variables),
+    ...unknownVariables(draft.header, variables),
+    ...unknownVariables(draft.body, variables),
   ];
 
   const insert = (variable: string) => {
@@ -356,7 +364,7 @@ function CopyEditor({
           Pulsa para insertar. Se rellena solo en cada envío.
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {entry.variables.map((variable) => (
+          {variables.map((variable) => (
             <button
               key={variable}
               type="button"
@@ -420,16 +428,26 @@ export function AutomationCard({
     timingDraftFrom(entry, setting.timing),
   );
 
-  const [seen, setSeen] = React.useState(setting);
+  // Follow the saved copy when it changes. Compared by value: a save elsewhere on the screen (the
+  // rating page block, another card) hands back a new object with this event unchanged, and that
+  // must not throw away what is being typed here.
+  const savedKey = JSON.stringify(setting);
+  const [seen, setSeen] = React.useState(savedKey);
 
-  if (seen !== setting) {
-    setSeen(setting);
+  if (seen !== savedKey) {
+    setSeen(savedKey);
     setDraft(setting);
     setTimingDraft(timingDraftFrom(entry, setting.timing));
   }
 
+  // The review request's rating page, when both the catalog and the settings have it. While
+  // it is on, its "every N visits" replaces the "from visit no." threshold.
+  const pageOffered = offersRatingPage(entry, clinic);
+  const pageOn = ratingPageOn(entry, clinic);
+  const variables = allowedVariables(entry, clinic);
+
   // Timing is editable only when the backend returns it (older backends do not).
-  const timingFields = setting.timing ? (entry.timing ?? []) : [];
+  const timingFields = setting.timing && !pageOn ? (entry.timing ?? []) : [];
   const savedTiming = resolvedTiming(entry, setting.timing);
   const timingValues = timingFields.map((field) => ({
     field,
@@ -447,10 +465,13 @@ export function AutomationCard({
   const timingAtDefaults = timingFields.every(
     (field) => timingDraft[field.key] === String(field.default),
   );
-  const timingSummary = timingFields
-    .map((field) => TIMING_SUMMARY[field.key]?.(savedTiming[field.key]))
-    .filter(Boolean)
-    .join(" · ");
+  const everyVisits = clinic.ratingEveryVisits ?? entry.ratingPage?.everyVisits.default;
+  const timingSummary = pageOn
+    ? `${everyVisits === 1 ? "Cada visita" : `Cada ${everyVisits} visitas`} · Página de valoración`
+    : timingFields
+        .map((field) => TIMING_SUMMARY[field.key]?.(savedTiming[field.key]))
+        .filter(Boolean)
+        .join(" · ");
   // The default bono copy says "hace un mes"; flag it once the clinic picks another threshold.
   const bonoDays =
     timingValues.find(({ field }) => field.key === "inactiveDays")?.value ??
@@ -469,7 +490,7 @@ export function AutomationCard({
   const invalid =
     !draft.header.trim() ||
     !draft.body.trim() ||
-    unknownVariables(draft.header + draft.body, entry.variables).length > 0 ||
+    unknownVariables(draft.header + draft.body, variables).length > 0 ||
     timingInvalid;
   const needsValue = missingClinicValue(entry, clinic);
   const values = sampleValues(clinicName, clinic);
@@ -556,6 +577,15 @@ export function AutomationCard({
               />
             ) : null}
 
+            {pageOffered ? (
+              <RatingPageSettings
+                entry={entry}
+                clinic={clinic}
+                setting={setting}
+                onSave={onSave}
+              />
+            ) : null}
+
             {AUTO_VALUE_NOTE[entry.event] ? (
               <p className="rounded-xl border border-[#ead9bd] bg-[#fff8ec] p-3 text-xs leading-5 text-[#806d63]">
                 {AUTO_VALUE_NOTE[entry.event]}
@@ -591,7 +621,7 @@ export function AutomationCard({
             ) : null}
 
             <div className="grid min-w-0 gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
-              <CopyEditor entry={entry} draft={draft} onChange={setDraft} />
+              <CopyEditor variables={variables} draft={draft} onChange={setDraft} />
               <div className="grid min-w-0 content-start gap-3">
                 <p className={sectionTitle}>Vista previa</p>
                 <PushPreview
@@ -626,13 +656,7 @@ export function AutomationCard({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    header: entry.defaults.header,
-                    body: entry.defaults.body,
-                  })
-                }
+                onClick={() => setDraft({ ...draft, ...originalCopy(entry, pageOn) })}
                 disabled={busy}
                 className="inline-flex h-9 items-center px-2 text-sm font-semibold text-[#8a766b] transition hover:text-[#2d211e] disabled:opacity-40"
               >

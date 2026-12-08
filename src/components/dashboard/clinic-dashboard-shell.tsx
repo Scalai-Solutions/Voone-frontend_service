@@ -5,7 +5,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bell, ClipboardList, FlaskConical, LayoutDashboard, ScanLine, Settings, Users, WalletCards, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, ClipboardList, FlaskConical, LayoutDashboard, ScanLine, Settings, Star, Users, WalletCards, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 
 import { SandboxEnterDialog } from "@/components/sandbox/sandbox-enter-dialog";
@@ -40,6 +40,7 @@ export function ClinicDashboardShell({
   session,
   clinicName,
   navItems,
+  showReviews = false,
   canManageBilling = false,
   canEnterSandbox = false,
   children,
@@ -47,6 +48,8 @@ export function ClinicDashboardShell({
   session: VooneSession;
   clinicName: string;
   navItems: ClinicShellNavItem[];
+  /** Opiniones, in the profile menu: only for clinics that switched the rating page on. */
+  showReviews?: boolean;
   /** The owner of a centre whose billing is on: shows "Facturación" in the profile menu. */
   canManageBilling?: boolean;
   /** Owner or manager, outside test mode, with test mode available: shows "Modo prueba" in the profile menu and, below xl, in the bottom button cluster. */
@@ -139,6 +142,7 @@ export function ClinicDashboardShell({
                 <div className="absolute right-0 top-[calc(100%+10px)] z-40 w-56 rounded-2xl border border-[#e3d5cd] bg-[#fffaf6] p-2 shadow-xl">
                   <Link href="/dashboard/settings" onClick={() => setProfileOpen(false)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><Settings className="h-4 w-4" /> Ajustes de perfil</Link>
                   <Link href="/dashboard/metrics" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><BarChart3 className="h-4 w-4" /> Métricas</Link>
+                  {showReviews ? <Link href="/dashboard/opiniones" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><Star className="h-4 w-4" /> Opiniones</Link> : null}
                   {changeRequestRole(session) ? <Link href="/dashboard/requests" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><ClipboardList className="h-4 w-4" /> Mis solicitudes</Link> : null}
                   {canManageBilling ? <BillingMenuItem className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df] disabled:opacity-60" /> : null}
                   {canEnterSandbox ? (

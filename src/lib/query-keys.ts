@@ -22,6 +22,8 @@ export const queryKeys = {
     detail: (id: string) => ["change-requests", "detail", id] as const,
     openCount: () => ["change-requests", "open-count"] as const,
   },
+  /** The clinic's ratings from the review request's rating page (Opiniones). */
+  reviewFeedback: (clinicId: string) => ["review-feedback", clinicId] as const,
   templates: () => ["templates"] as const,
   templateRefreshStatus: () => ["template-refresh-status"] as const,
   vooneTemplates: () => ["voone-templates"] as const,
