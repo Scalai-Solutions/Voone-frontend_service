@@ -1,6 +1,9 @@
 import "server-only";
 
-import { getCurrentSession } from "@/lib/auth";
+import { unstable_rethrow } from "next/navigation";
+
+import { getCurrentSession, type VooneSession } from "@/lib/auth";
+import { clinicScope, realClinicContext, type ClinicScope } from "@/lib/sandbox-session";
 import { staffHeaders } from "@/lib/staff-headers";
 
 /**
@@ -27,41 +30,93 @@ const resolveBaseUrl = (): string => {
 };
 
 /**
+ * The session behind a backend call, or null. Never throws an application error: a call without a session is sent
+ * as before (no clinic scope), and a sandbox call that loses its session lands without the
+ * sandbox header, which the backend refuses for a twin, so it fails closed.
+ */
+const resolveSession = async (): Promise<VooneSession | null> => {
+  try {
+    return await getCurrentSession();
+  } catch (error) {
+    // Next's own control-flow errors (a request-time API during a prerender) must propagate.
+    unstable_rethrow(error);
+
+    return null;
+  }
+};
+
+/**
  * Who is making a write, for the backend's change record.
  *
- * Writes only: reads leave no record, and every page render would otherwise pay for a
- * session lookup it does not use. Never throws and never blocks the call — an unknown
- * actor is recorded as unknown, which is better than a save that fails over bookkeeping.
- * Header values must be Latin-1 for fetch to accept them, so anything else is left out.
+ * Writes only: reads leave no record. An unknown actor is recorded as unknown, which is better
+ * than a save that fails over bookkeeping. Header values must be Latin-1 for fetch to accept
+ * them, so anything else is left out.
  */
-const resolveActor = async (method: string | undefined): Promise<string | undefined> => {
+const resolveActor = (method: string | undefined, session: VooneSession | null): string | undefined => {
   if (!method || ["GET", "HEAD"].includes(method.toUpperCase())) {
     return undefined;
   }
 
-  try {
-    const email = (await getCurrentSession())?.email?.trim();
+  const email = session?.email?.trim();
 
-    return email && /^[\x20-\x7e]+$/.test(email) ? email : undefined;
-  } catch {
-    return undefined;
-  }
+  return email && /^[\x20-\x7e]+$/.test(email) ? email : undefined;
 };
 
-export const staffFetch = async (path: string, init: RequestInit = {}): Promise<Response> => {
-  const key = process.env.STAFF_API_KEY;
-  const actor = await resolveActor(init.method);
-
-  return fetch(`${resolveBaseUrl()}${path}`, {
+const send = (
+  path: string,
+  init: RequestInit,
+  session: VooneSession | null,
+  scope: ClinicScope | undefined,
+): Promise<Response> =>
+  fetch(`${resolveBaseUrl()}${path}`, {
     ...init,
     headers: staffHeaders({
-      key,
-      actor,
+      key: process.env.STAFF_API_KEY,
+      actor: resolveActor(init.method, session),
+      scope,
       extra: init.headers as Record<string, string> | undefined,
     }),
     // These are writes; a cached one would be a bug rather than an optimization.
     cache: "no-store",
   });
+
+/**
+ * A call to the backend's staff surface. For a clinic-side session it carries
+ * `x-voone-clinic-id: <session clinic>` and, in test mode, `x-voone-sandbox: 1`, both from the
+ * session only (the caller's headers cannot replace them). A Voone admin session is unchanged.
+ *
+ * Contract in a sandbox session: the backend accepts `x-voone-sandbox` on the clinic admin
+ * surface only for `/v1/admin/clinics/<twin id>/*`; any other clinic-side `/v1/admin/...` path is
+ * refused 403 CLINIC_SCOPE_MISMATCH. Build such paths from the session clinic (the twin), never
+ * from the real clinic; for calls that must reach the real clinic use `staffFetchAsRealClinic`.
+ */
+export const staffFetch = async (path: string, init: RequestInit = {}): Promise<Response> => {
+  const session = await resolveSession();
+
+  return send(path, init, session, clinicScope(session));
+};
+
+/**
+ * A call that must address the REAL clinic even from test mode: the sandbox status, enter and
+ * reset calls. The path is built from the real clinic's slug, passed to `pathFor`; the headers
+ * carry the real clinic's id and never the sandbox header. Refuses (409 NO_CLINIC, the backend
+ * is not called) when the session has no real clinic, rather than fall back to the twin.
+ */
+export const staffFetchAsRealClinic = async (
+  pathFor: (realClinicSlug: string) => string,
+  init: RequestInit = {},
+): Promise<Response> => {
+  const session = await resolveSession();
+  const real = realClinicContext(session);
+
+  if (!real) {
+    return Response.json(
+      { code: "NO_CLINIC", message: "La sesión no tiene una clínica asociada." },
+      { status: 409 },
+    );
+  }
+
+  return send(pathFor(real.clinicSlug), init, session, { clinicId: real.clinicId, sandbox: false });
 };
 
 /**

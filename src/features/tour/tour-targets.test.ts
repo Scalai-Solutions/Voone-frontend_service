@@ -39,7 +39,9 @@ const owner = {
   role: "owner",
   navHrefs: ["/dashboard/templates", "/dashboard/members", "/dashboard", "/dashboard/scan", "/dashboard/engage"],
   canRequest: true,
+  canTicket: true,
   canManageTeam: true,
+  hasPublicLinks: true,
 };
 /** Pages whose tabs unmount when inactive: every step there must say which tab it needs. */
 const TABBED_ROUTES = new Set(["/dashboard/members", "/dashboard/templates", "/dashboard/engage"]);
@@ -131,7 +133,7 @@ describe("clinic tutorial chapters", () => {
     const insights = chapterViews(manager).find((view) => view.chapter.id === "insights")!;
     assert.ok(!insights.steps.some((step) => step.id === "team"));
 
-    const editorWithoutRequests = { ...owner, role: "staff", canRequest: false };
+    const editorWithoutRequests = { ...owner, role: "staff", canRequest: false, canTicket: false };
     const center = chapterViews(editorWithoutRequests).find((view) => view.chapter.id === "center")!;
     assert.deepEqual(center.steps.map((step) => step.id), ["tabs"]);
   });
@@ -145,6 +147,27 @@ describe("home chapter", () => {
 
     const tabs = home.steps.map((step) => step.tab ?? null);
     assert.deepEqual(tabs, [null, "alta", "alta", "ventajas", null, null]);
+  });
+});
+
+describe("test mode (Modo prueba) leaves out the steps whose target is not there", () => {
+  const sandboxOwner = { ...owner, canTicket: false, canManageTeam: false, hasPublicLinks: false };
+  const ids = (chapterId: string, ctx: typeof owner) =>
+    chapterViews(ctx).find((view) => view.chapter.id === chapterId)!.steps.map((step) => step.id);
+
+  it("drops the QR steps of the home chapter and keeps the drawn ones", () => {
+    assert.deepEqual(ids("home", owner), ["qr", "code", "share", "club", "referral", "consent"]);
+    assert.deepEqual(ids("home", sandboxOwner), ["referral", "consent"]);
+  });
+
+  it("drops the general request step but keeps adding treatments and the requests link", () => {
+    assert.deepEqual(ids("center", owner), ["tabs", "add", "request", "requests"]);
+    assert.deepEqual(ids("center", sandboxOwner), ["tabs", "add", "requests"]);
+  });
+
+  it("drops the team step", () => {
+    assert.ok(ids("insights", owner).includes("team"));
+    assert.ok(!ids("insights", sandboxOwner).includes("team"));
   });
 });
 

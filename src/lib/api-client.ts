@@ -182,7 +182,7 @@ export interface AdminClinicTemplate {
   walletStatus: Record<WalletProvider, ProviderStatus>;
 }
 
-type TemplateApiResponse = Omit<Partial<Template>, "walletStatus"> & {
+export type TemplateApiResponse = Omit<Partial<Template>, "walletStatus"> & {
   id: string;
   programName: string;
   hexBackgroundColor: string;
@@ -211,7 +211,7 @@ const syncStatusToProviderStatus = (status: string): ProviderStatus => {
   return "not_added";
 };
 
-const normalizeTemplate = (template: TemplateApiResponse): Template => {
+export const normalizeTemplate = (template: TemplateApiResponse): Template => {
   const walletStatus = emptyWalletStatus();
 
   for (const walletClass of template.walletClasses ?? []) {
@@ -280,6 +280,8 @@ export interface MemberPassWallet {
   addToWalletUrl: string | null;
   code: string | null;
   passes: Record<WalletProvider, { available: boolean; url: string | null }>;
+  /** Test mode while Google Wallet is in demo mode: only the Apple pass was issued. */
+  googlePreview?: boolean;
 }
 
 export interface StaffMemberPassResult {
@@ -288,8 +290,11 @@ export interface StaffMemberPassResult {
 }
 
 export interface SendMemberPassEmailResult {
-  status: "sent";
-  email: string;
+  /** "skipped": test mode never sends an email; the link and passes come back to show instead. */
+  status: "sent" | "skipped";
+  email: string | null;
+  addToWalletUrl?: string;
+  googlePreview?: boolean;
 }
 
 export interface Treatment {
@@ -636,63 +641,7 @@ export interface DashboardOverview {
   topClientsThisMonth?: TopClientThisMonth[];
 }
 
-export interface CreateMemberInput {
-  name: string;
-  identity: string;
-  templateId: string;
-}
-
 const appleEnabled = process.env.NEXT_PUBLIC_APPLE_WALLET_ENABLED === "true";
-
-const mockTemplates: Template[] = [
-  {
-    id: "gold-beauty",
-    clinicId: "clinic-aurea",
-    presetId: "classic-gold",
-    programName: "Gold Beauty Club",
-    hexBackgroundColor: "#ead0bd",
-    pointsLabel: "Puntos",
-    tierLabel: "Nivel",
-    benefitsText:
-      "Reservas prioritarias, bonos de tratamiento para miembros y crédito de cumpleaños.",
-    infoText: "Muestra este pase en recepción antes de pagar.",
-    status: "ACTIVE",
-    treatments: [{ name: "Hydrafacial", pointsAllotted: 120 }],
-    name: "Gold Beauty Club",
-    clinicBranding: "Club Clínica Aurea",
-    backgroundColor: "#ead0bd",
-    benefits:
-      "Reservas prioritarias, bonos de tratamiento para miembros y crédito de cumpleaños.",
-    memberCount: 284,
-    walletStatus: {
-      google: "added",
-      apple: appleEnabled ? "not_added" : "unavailable",
-    },
-  },
-  {
-    id: "diamond-skin",
-    clinicId: "clinic-aurea",
-    presetId: "modern-dark",
-    programName: "Diamond Skin Plan",
-    hexBackgroundColor: "#2f343a",
-    pointsLabel: "Crédito Skin",
-    tierLabel: "Miembro Diamond",
-    benefitsText: "Revisión avanzada, horarios VIP y lanzamientos exclusivos.",
-    infoText:
-      "Los puntos se actualizan después de cada tratamiento completado.",
-    status: "ACTIVE",
-    treatments: [{ name: "Sesión láser", pointsAllotted: 220 }],
-    name: "Diamond Skin Plan",
-    clinicBranding: "Club Clínica Aurea",
-    backgroundColor: "#2f343a",
-    benefits: "Revisión avanzada, horarios VIP y lanzamientos exclusivos.",
-    memberCount: 71,
-    walletStatus: {
-      google: "added",
-      apple: appleEnabled ? "not_added" : "unavailable",
-    },
-  },
-];
 
 const mockTemplatePresets: TemplatePreset[] = [
   { id: "classic-gold", name: "Classic Gold", hexBackgroundColor: "#ead0bd" },
@@ -881,12 +830,6 @@ async function withMockFallback<T>(
  * caller with no single clinic in hand (the admin overview) cannot use this and must read
  * what it needs from the admin clinic list instead.
  */
-export function getTemplates(clinicId: string) {
-  return apiFetch<TemplateApiResponse[]>("/v1/templates", {
-    headers: { "x-clinic-id": clinicId },
-  }).then((templates) => templates.map(normalizeTemplate));
-}
-
 export function getTemplatePresets() {
   return withMockFallback(
     () => apiFetch<TemplatePreset[]>("/v1/templates/presets"),
@@ -904,21 +847,14 @@ export function getVooneTemplate(templateId: string) {
   );
 }
 
-export function getCurrentClinicTemplate(clinicId: string) {
-  return withMockFallback(
-    () =>
-      apiFetch<TemplateApiResponse | null>(
-        `/v1/templates/current?clinicId=${encodeURIComponent(clinicId)}`,
-        { headers: { "x-clinic-id": clinicId } },
-      ).then((template) => (template ? normalizeTemplate(template) : null)),
-    null,
-  );
-}
-
 /**
  * One template, read on behalf of the clinic it belongs to. The backend compares the
  * x-clinic-id header with the template's clinic, so the id passed here must be the
  * clinic's own: the session's for an owner, the opened clinic's for an administrator.
+ *
+ * ADMIN-ONLY and KEYLESS: it carries no staff key, and the backend hides a test-mode twin from
+ * keyless requests (404). Its one caller is the admin card page; the dashboard reads the
+ * session clinic's template through `session-template-reads.ts` (the staff surface) instead.
  */
 export function getTemplate(templateId: string, clinicId: string) {
   return apiFetch<TemplateApiResponse>(`/v1/templates/${templateId}`, {
@@ -1243,39 +1179,6 @@ export function updateMember(
     `/members/${encodeURIComponent(memberId)}`,
     { method: "PATCH", body: JSON.stringify(input) },
     apiBase,
-  );
-}
-
-export function createMember(input: CreateMemberInput) {
-  const template =
-    mockTemplates.find((item) => item.id === input.templateId) ??
-    mockTemplates[0];
-  const fallback: Member & { walletLink: string } = {
-    id: `MEM-${Math.floor(4000 + Math.random() * 5000)}`,
-    name: input.name,
-    code: null,
-    identity: input.identity,
-    templateId: template.id,
-    templateName: template.name ?? template.programName,
-    points: 0,
-    moneySpent: 0,
-    lastVisitedAt: null,
-    tier: "Nuevo",
-    walletStatus: {
-      google: "not_added",
-      apple: appleEnabled ? "not_added" : "unavailable",
-    },
-    history: [],
-    walletLink: "https://voone.example/wallet/add/demo",
-  };
-
-  return withMockFallback(
-    () =>
-      apiFetch<Member & { walletLink: string }>("/v1/members", {
-        method: "POST",
-        body: JSON.stringify(input),
-      }),
-    fallback,
   );
 }
 
@@ -1851,6 +1754,8 @@ export async function addMemberAsStaff(input: {
 
 export interface MemberPassLinkResult {
   addToWalletUrl: string;
+  /** Test mode while Google Wallet is in demo mode: only the Apple pass was issued. */
+  googlePreview?: boolean;
 }
 
 /** The link a member opens to add their card again, for reception to show as a QR. */

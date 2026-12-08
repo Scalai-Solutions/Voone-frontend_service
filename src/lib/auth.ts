@@ -10,6 +10,9 @@ import {
   type Role,
   type VooneSession,
 } from "@/lib/auth-shared";
+import { DEV_SEED_CLINIC, envLoginClinic } from "@/lib/dev-auth-clinic";
+import { SANDBOX_COOKIE_NAME, verifySandboxCookie } from "@/lib/sandbox-cookie";
+import { overlaySandbox } from "@/lib/sandbox-session";
 export {
   PERMISSIONS,
   hasPermission,
@@ -50,14 +53,40 @@ export async function getMockSession(): Promise<VooneSession> {
     // The id has to be the real one: template writes are scoped by clinic id, and a
     // placeholder here meant every one of them failed — silently, while the API client
     // still fell back to mock data on error.
-    clinicId: "00000000-0000-4000-8000-0000000a0001",
-    clinicSlug: "aurea",
+    clinicId: DEV_SEED_CLINIC.clinicId,
+    clinicSlug: DEV_SEED_CLINIC.clinicSlug,
     name:
       role === "voone_admin" ? "Administrador Voone" : "Equipo Clínica Aurea",
   };
 }
 
+/**
+ * Test mode ("Modo prueba"): the session with the twin as its clinic when the request carries a
+ * valid `voone_sandbox` cookie issued to this user for this clinic, otherwise the session as it
+ * is. Without NEXTAUTH_SECRET, or with a cookie that fails any check, the session stays on the
+ * REAL clinic: this fails closed to the real clinic, never to a twin.
+ */
+async function withSandboxOverlay(session: VooneSession): Promise<VooneSession> {
+  const secret = process.env.NEXTAUTH_SECRET;
+
+  if (!secret) return session;
+
+  // Not wrapped in try/catch: cookies() signals dynamic rendering by throwing during a
+  // prerender, and swallowing that would break it. verifySandboxCookie itself never throws.
+  const value = (await cookies()).get(SANDBOX_COOKIE_NAME)?.value;
+  const payload = verifySandboxCookie(value, secret, Date.now());
+
+  return payload ? overlaySandbox(session, payload) : session;
+}
+
 export async function getCurrentSession(): Promise<VooneSession | null> {
+  const session = await resolveLoginSession();
+
+  return session ? withSandboxOverlay(session) : null;
+}
+
+/** The session as the user logged in, before any test-mode overlay. */
+async function resolveLoginSession(): Promise<VooneSession | null> {
   if (!isAuthEnabled()) {
     return getMockSession();
   }
@@ -140,8 +169,10 @@ const configuredAccounts = () => {
         email: clinicEmail,
         role: parseRole(process.env.VOONE_DEV_AUTH_ROLE),
         permissions: [],
-        clinicId: process.env.VOONE_DEV_AUTH_CLINIC_ID ?? "clinic-aurea",
-        clinicSlug: process.env.VOONE_DEV_AUTH_CLINIC_SLUG ?? "aurea",
+        // No guessed fallback: every staff call sends this id as x-voone-clinic-id, and a
+        // wrong one (the old "clinic-aurea") made every call 403. Needs both
+        // VOONE_DEV_AUTH_CLINIC_ID and VOONE_DEV_AUTH_CLINIC_SLUG; see envLoginClinic.
+        ...envLoginClinic(process.env),
       },
     });
   }

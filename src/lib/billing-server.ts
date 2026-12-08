@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { BillingStatusView } from "@/lib/billing";
+import { LAYOUT_READ_TIMEOUT_MS, readWithTimeout } from "@/lib/bounded-read";
 import { adminApiFetch } from "@/lib/admin-api-proxy";
 import { staffFetch } from "@/lib/staff-api";
 
@@ -10,13 +11,13 @@ import { staffFetch } from "@/lib/staff-api";
  * when billing cannot be read. `id` is the clinic's id or slug; the backend accepts either.
  */
 export const getClinicBilling = async (id: string): Promise<BillingStatusView | null> => {
-  try {
-    const response = await staffFetch(`/v1/clinics/${encodeURIComponent(id)}/billing`, { method: "GET" });
-
-    return response.ok ? ((await response.json()) as BillingStatusView) : null;
-  } catch {
-    return null;
-  }
+  // Bounded like the sandbox status: both are read on every dashboard load, and a timeout is null
+  // exactly as an error is.
+  return readWithTimeout(
+    (signal) => staffFetch(`/v1/clinics/${encodeURIComponent(id)}/billing`, { method: "GET", signal }),
+    async (response) => (await response.json()) as BillingStatusView,
+    LAYOUT_READ_TIMEOUT_MS,
+  );
 };
 
 /**

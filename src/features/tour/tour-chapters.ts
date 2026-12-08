@@ -54,13 +54,13 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     available: true,
     tryIt: "home-qr",
     steps: [
-      { id: "qr", route: HOME_ROUTE, target: "home-qr", copy: "home.qr" },
+      { id: "qr", route: HOME_ROUTE, target: "home-qr", copy: "home.qr", requires: "hasPublicLinks" },
       // The QR dialog follows ?tab= (signup-qr-panel.tsx): "alta" and "ventajas" open it, no tab closes it.
-      { id: "code", tab: "alta", target: "home-qr-code", copy: "home.code", seconds: 8 },
-      { id: "share", tab: "alta", target: "home-qr-share", copy: "home.share" },
-      { id: "club", tab: "ventajas", target: "home-qr-club", copy: "home.club", seconds: 9 },
+      { id: "code", tab: "alta", target: "home-qr-code", copy: "home.code", seconds: 8, requires: "hasPublicLinks" },
+      { id: "share", tab: "alta", target: "home-qr-share", copy: "home.share", requires: "hasPublicLinks" },
+      { id: "club", tab: "ventajas", target: "home-qr-club", copy: "home.club", seconds: 9, requires: "hasPublicLinks" },
       // The sign-up form is a public page outside the dashboard, so it is drawn, not visited.
-      { id: "referral", copy: "home.referral", scene: "signup-referral", seconds: 8 },
+      { id: "referral", route: HOME_ROUTE, copy: "home.referral", scene: "signup-referral", seconds: 8 },
       { id: "consent", copy: "home.consent", scene: "signup-consent", seconds: 9 },
     ],
   },
@@ -105,7 +105,7 @@ export const TOUR_CHAPTERS: readonly TourChapter[] = [
     steps: [
       { id: "tabs", route: CENTER_ROUTE, tab: "tratamientos", target: "center-tabs", copy: "center.tabs", seconds: 8 },
       { id: "add", tab: "tratamientos", target: "center-add-treatment", copy: "center.addTreatment", requires: "canRequest" },
-      { id: "request", tab: "recompensas", target: "center-request-change", copy: "center.requestChange", requires: "canRequest", seconds: 8 },
+      { id: "request", tab: "recompensas", target: "center-request-change", copy: "center.requestChange", requires: "canTicket", seconds: 8 },
       { id: "requests", tab: "recompensas", target: "center-requests-link", copy: "center.requests", requires: "canRequest" },
     ],
   },

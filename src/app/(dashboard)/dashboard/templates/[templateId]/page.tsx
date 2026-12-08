@@ -6,8 +6,9 @@ import {
 } from "@tanstack/react-query";
 
 import { TemplateForm } from "@/components/dashboard/template-form";
-import { getTemplate, getTemplatePresets } from "@/lib/api-client";
+import { getTemplatePresets } from "@/lib/api-client";
 import { PERMISSIONS, getCurrentSession, hasPermission } from "@/lib/auth";
+import { getSessionClinicTemplateById } from "@/lib/clinic-template-server";
 import { queryKeys } from "@/lib/query-keys";
 
 export default async function EditTemplatePage({
@@ -23,7 +24,7 @@ export default async function EditTemplatePage({
 
   const queryClient = new QueryClient();
   const [template] = await Promise.all([
-    getTemplate(templateId, session.clinicId),
+    getSessionClinicTemplateById(templateId, session.clinicId),
     queryClient.prefetchQuery({
       queryKey: queryKeys.templatePresets(),
       queryFn: getTemplatePresets,

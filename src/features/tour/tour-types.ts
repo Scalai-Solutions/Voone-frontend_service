@@ -32,12 +32,16 @@ export interface TourContext {
   navHrefs: readonly string[];
   /** Owners and managers who edit the centre: they add treatments and request programme changes. */
   canRequest?: boolean;
+  /** The general ticket panels on rewards, levels and referrals (off in test mode, where Voone is not asked). */
+  canTicket?: boolean;
   /** Who can see the team section in settings. */
   canManageTeam?: boolean;
+  /** The sign-up and club links and their QR on the home page (off in test mode). */
+  hasPublicLinks?: boolean;
 }
 
 /** A permission a step needs; steps the person can't use are left out. */
-export type TourRequirement = "canRequest" | "canManageTeam";
+export type TourRequirement = "canRequest" | "canTicket" | "canManageTeam" | "hasPublicLinks";
 
 /** One stop of a sweep: the spotlight glides across these inside a single step. */
 export interface TourStop {

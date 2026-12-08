@@ -7,6 +7,7 @@ import { CircleHelp, QrCode, ScanLine, Sparkles, WalletCards } from "lucide-reac
 
 import { SignupQrPanel } from "@/components/dashboard/signup-qr-panel";
 import type { Clinic, DashboardOverview } from "@/lib/api-client";
+import { SANDBOX_UNAVAILABLE_TEXT } from "@/lib/sandbox-ui";
 import { formatPointsIssuedThisMonth, formatRevenueThisMonth } from "@/lib/dashboard-overview";
 
 const reveal = {
@@ -22,7 +23,7 @@ function getTimeGreeting() {
   return "Buenas noches";
 }
 
-export function DashboardMotion({ overview, clinic, signupUrl, clubUrl }: { overview: DashboardOverview; clinic: Clinic; signupUrl?: string | null; clubUrl?: string | null }) {
+export function DashboardMotion({ overview, clinic, signupUrl, clubUrl, linksHidden = false }: { overview: DashboardOverview; clinic: Clinic; signupUrl?: string | null; clubUrl?: string | null; /** Test mode: the public links and their QR do not exist. */ linksHidden?: boolean }) {
   const reducedMotion = useReducedMotion();
   const transition = reducedMotion ? { duration: 0 } : { duration: 0.62, ease: [0.16, 1, 0.3, 1] as const };
   const greeting = React.useMemo(() => getTimeGreeting(), []);
@@ -50,7 +51,9 @@ export function DashboardMotion({ overview, clinic, signupUrl, clubUrl }: { over
             <Link href="/dashboard/scan" className="inline-flex items-center gap-3 rounded-full border border-[#a2765d] bg-[#6f4d3f]/40 px-5 py-3 text-sm font-semibold text-[#fff6ed] transition hover:bg-[#8a604b]">
               <ScanLine size={17} /> Escanear QR
             </Link>
-            {signupUrl ? <SignupQrPanel signupUrl={signupUrl} clubUrl={clubUrl} /> : null}
+            {linksHidden ? (
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-3 text-sm text-[#c9bbb3]"><QrCode size={16} /> QR de alta: {SANDBOX_UNAVAILABLE_TEXT}</span>
+            ) : signupUrl ? <SignupQrPanel signupUrl={signupUrl} clubUrl={clubUrl} /> : null}
           </div>
         </div>
 

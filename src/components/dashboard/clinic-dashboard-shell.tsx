@@ -1,13 +1,16 @@
 "use client";
 
+import { BillingMenuItem } from "@/components/billing/manage-billing-button";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bell, ClipboardList, LayoutDashboard, ScanLine, Settings, Star, Users, WalletCards, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, ClipboardList, FlaskConical, LayoutDashboard, ScanLine, Settings, Star, Users, WalletCards, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 
+import { SandboxEnterDialog } from "@/components/sandbox/sandbox-enter-dialog";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { Button } from "@/components/ui/button";
 import { TutorialHelpButton, TutorialMenuItem } from "@/features/tour/tour-entry";
 import { TourLayer } from "@/features/tour/tour-layer";
 import { TourOffer } from "@/features/tour/tour-offer";
@@ -38,6 +41,8 @@ export function ClinicDashboardShell({
   clinicName,
   navItems,
   showReviews = false,
+  canManageBilling = false,
+  canEnterSandbox = false,
   children,
 }: {
   session: VooneSession;
@@ -45,10 +50,16 @@ export function ClinicDashboardShell({
   navItems: ClinicShellNavItem[];
   /** Opiniones, in the profile menu: only for clinics that switched the rating page on. */
   showReviews?: boolean;
+  /** The owner of a centre whose billing is on: shows "Facturación" in the profile menu. */
+  canManageBilling?: boolean;
+  /** Owner or manager, outside test mode, with test mode available: shows "Modo prueba" in the profile menu and, below xl, in the bottom button cluster. */
+  canEnterSandbox?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [profileOpen, setProfileOpen] = React.useState(false);
+  // Outside the profile menu: its container has a backdrop filter, which would trap a fixed dialog.
+  const [sandboxDialogOpen, setSandboxDialogOpen] = React.useState(false);
   const profileMenuRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -133,6 +144,10 @@ export function ClinicDashboardShell({
                   <Link href="/dashboard/metrics" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><BarChart3 className="h-4 w-4" /> Métricas</Link>
                   {showReviews ? <Link href="/dashboard/opiniones" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><Star className="h-4 w-4" /> Opiniones</Link> : null}
                   {changeRequestRole(session) ? <Link href="/dashboard/requests" onClick={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><ClipboardList className="h-4 w-4" /> Mis solicitudes</Link> : null}
+                  {canManageBilling ? <BillingMenuItem className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df] disabled:opacity-60" /> : null}
+                  {canEnterSandbox ? (
+                    <button type="button" onClick={() => { setProfileOpen(false); setSandboxDialogOpen(true); }} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]"><FlaskConical className="h-4 w-4" /> Modo prueba</button>
+                  ) : null}
                   <TutorialMenuItem onSelect={() => setProfileOpen(false)} className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#35241f] hover:bg-[#f4e8df]" />
                   <LogoutButton showLabel className="mt-1 w-full justify-start gap-2 rounded-xl border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-[#8e4d41] hover:bg-[#f4e8df]" variant="ghost" />
                 </div>
@@ -145,11 +160,19 @@ export function ClinicDashboardShell({
       <div className="fixed bottom-3 left-3 z-50 flex gap-2 xl:hidden">
         <LogoutButton className="rounded-full border-white/70 bg-background/90 shadow-xl backdrop-blur" />
         <TutorialHelpButton className="rounded-full border-white/70 bg-background/90 shadow-xl backdrop-blur" />
+        {/* Below xl the profile menu is hidden, so test mode is offered here too (same gate, same dialog). */}
+        {canEnterSandbox ? (
+          <Button type="button" variant="outline" size="icon" onClick={() => setSandboxDialogOpen(true)} className="rounded-full border-white/70 bg-background/90 text-[#5b3fd1] shadow-xl backdrop-blur" aria-label="Entrar en modo prueba" title="Entrar en modo prueba">
+            <FlaskConical className="h-4 w-4" />
+          </Button>
+        ) : null}
       </div>
 
       <main className="relative z-10 mx-auto max-w-[1500px] px-4 pb-8 pt-8 sm:px-8 lg:px-10">
         {children}
       </main>
+
+      {sandboxDialogOpen ? <SandboxEnterDialog onClose={() => setSandboxDialogOpen(false)} /> : null}
 
       {/* The tutorial (TourProvider is mounted by the dashboard layout, around this shell). */}
       <TourOffer />

@@ -4,7 +4,7 @@
  * hydration pass) see the idle state, without a mismatch or a setState-in-effect.
  */
 
-import { readActive, readProgress, writeActive, writeProgress } from "./tour-storage.ts";
+import { readActive, readProgress, writeActive, writeProgress, type TourScopeKey } from "./tour-storage.ts";
 import type { TourChapterId } from "./tour-types.ts";
 
 export type TourMode = "idle" | "hub" | "running" | "paused";
@@ -52,7 +52,7 @@ export interface TourStore {
   resetProgress: () => void;
 }
 
-export function createTourStore(userId: string): TourStore {
+export function createTourStore(userId: string, key: TourScopeKey): TourStore {
   const listeners = new Set<() => void>();
   let state: TourState = SERVER_TOUR_STATE;
   let loaded = false;
@@ -61,8 +61,8 @@ export function createTourStore(userId: string): TourStore {
   function current(): TourState {
     if (!loaded && typeof window !== "undefined") {
       loaded = true;
-      const progress = readProgress(userId);
-      const active = readActive(userId, Date.now());
+      const progress = readProgress(userId, key);
+      const active = readActive(userId, key, Date.now());
 
       state = {
         ...SERVER_TOUR_STATE,
@@ -80,11 +80,11 @@ export function createTourStore(userId: string): TourStore {
     state = { ...previous, ...patch };
 
     if (state.completed !== previous.completed || state.offerDismissed !== previous.offerDismissed) {
-      writeProgress(userId, { completed: [...state.completed], offerDismissed: state.offerDismissed });
+      writeProgress(userId, key, { completed: [...state.completed], offerDismissed: state.offerDismissed });
     }
 
     const inChapter = (state.mode === "running" || state.mode === "paused") && state.chapterId;
-    writeActive(userId, inChapter ? { chapterId: state.chapterId!, stepIndex: state.stepIndex, savedAt: Date.now() } : null);
+    writeActive(userId, key, inChapter ? { chapterId: state.chapterId!, stepIndex: state.stepIndex, savedAt: Date.now() } : null);
 
     for (const listener of listeners) listener();
   }

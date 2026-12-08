@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { getSession, signIn } from "next-auth/react";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { safeCallbackPath } from "@/lib/safe-callback-path";
 
 /**
  * Signs in through next-auth.
@@ -34,7 +34,6 @@ export function LocalLoginForm({
   authEnabled: boolean;
   callbackUrl?: string;
 }) {
-  const router = useRouter();
   const [identifier, setIdentifier] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -85,11 +84,17 @@ export function LocalLoginForm({
     // Read the role from the session rather than assuming it: the server decides it, which
     // is the entire point of the change.
     const session = await getSession();
-    const destination =
-      callbackUrl ?? (session?.user?.role === "voone_admin" ? "/admin" : "/dashboard");
+    // callbackUrl is untrusted query-string input loaded with location.assign (no javascript:
+    // guard there): only a same-origin path is followed (see safe-callback-path.ts).
+    const destination = safeCallbackPath(
+      callbackUrl,
+      session?.user?.role === "voone_admin" ? "/admin" : "/dashboard",
+    );
 
-    router.push(destination);
-    router.refresh();
+    // A FULL page load, not router.push + refresh: the React Query cache in the root providers
+    // holds the previous session's data (keys carry no clinic id), and the page latches the
+    // test-mode flag at mount, so nothing from before the login may survive into it.
+    window.location.assign(destination);
   }
 
   function submitRecovery() {
