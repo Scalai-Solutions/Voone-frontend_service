@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 import {
   ClinicDashboardShell,
   type ClinicShellNavItem,
@@ -15,6 +17,7 @@ import {
   type Permission,
   type Role,
 } from "@/lib/auth";
+import { landingPathFor } from "@/lib/role-landing";
 import { changeRequestRole } from "@/lib/change-request-guard";
 import { getClinicBilling } from "@/lib/billing-server";
 import { getCurrentStaffClinic } from "@/lib/current-clinic";
@@ -69,6 +72,11 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await getCurrentSession();
+
+  // Voone staff belong in /admin, not behind a notice meant for clinics.
+  if (session?.role === "voone_admin") {
+    redirect(landingPathFor(session.role));
+  }
 
   if (!session || !hasRole(session, ["owner", "manager", "staff"])) {
     return (

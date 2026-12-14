@@ -8,7 +8,7 @@ import { Eye, EyeOff, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { safeCallbackPath } from "@/lib/safe-callback-path";
+import { roleCallbackPath } from "@/lib/role-landing";
 
 /**
  * Signs in through next-auth.
@@ -86,10 +86,7 @@ export function LocalLoginForm({
     const session = await getSession();
     // callbackUrl is untrusted query-string input loaded with location.assign (no javascript:
     // guard there): only a same-origin path is followed (see safe-callback-path.ts).
-    const destination = safeCallbackPath(
-      callbackUrl,
-      session?.user?.role === "voone_admin" ? "/admin" : "/dashboard",
-    );
+    const destination = roleCallbackPath(callbackUrl, session?.user?.role ?? "owner");
 
     // A FULL page load, not router.push + refresh: the React Query cache in the root providers
     // holds the previous session's data (keys carry no clinic id), and the page latches the
