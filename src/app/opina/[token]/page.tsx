@@ -7,7 +7,7 @@ import { RatingFlow } from "./rating-flow";
 
 /**
  * The review request's rating page: the link in a member's wallet message. The member picks
- * 1-5 stars and is sent on to the clinic's Google reviews (4-5) or the clinic's own form (1-3).
+ * 1-5 stars; 5 are asked to review the clinic on Google, 1-4 leave a comment kept in Voone.
  *
  * Public by design, like /alta: outside the (dashboard)/(admin) route groups, and src/proxy.ts
  * only matches /dashboard and /admin. The token in the address is the only key, so the page is
@@ -68,7 +68,7 @@ export default async function RatingPage({ params }: PageProps<"/opina/[token]">
           ) : null}
         </header>
 
-        <RatingFlow token={token} clinic={clinic} initialOutcome={outcome} />
+        <RatingFlow token={token} initialOutcome={outcome} />
       </section>
     </main>
   );

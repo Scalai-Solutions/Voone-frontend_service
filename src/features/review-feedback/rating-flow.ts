@@ -1,4 +1,4 @@
-import type { FeedbackDestination } from "@/lib/api-client";
+import type { RatingOutcome } from "@/lib/api-client";
 
 /**
  * The public rating page's rules (/opina/<token>), kept free of React so they can be tested.
@@ -7,8 +7,11 @@ import type { FeedbackDestination } from "@/lib/api-client";
 
 export const STAR_COUNT = 5;
 
-/** How long the progress bar runs before the page moves on to Google or the form. */
-export const REDIRECT_MS = 3500;
+/** Only a perfect rating is asked for a Google review; below it, the page asks for a comment. */
+export const GOOGLE_MIN_RATING = 5;
+
+/** Longest comment the backend keeps, in characters. */
+export const MAX_COMMENT_LENGTH = 2000;
 
 /** The star under a pointer at `x`, for a row of stars starting at `left` and `width` wide. */
 export const starAt = (
@@ -50,83 +53,54 @@ export const starForKey = (
 export const starLabel = (stars: number): string =>
   `${stars} ${stars === 1 ? "estrella" : "estrellas"}`;
 
-/** Whole percent of the bar after `elapsed` of `duration`. Reduced motion moves it in quarters. */
-export const progressPercent = (
-  elapsed: number,
-  duration: number,
-  stepped = false,
-): number => {
-  const percent =
-    duration > 0
-      ? Math.min(100, Math.max(0, Math.floor((elapsed / duration) * 100)))
-      : 100;
-
-  return stepped ? Math.floor(percent / 25) * 25 : percent;
-};
-
-export interface OutcomeCopy {
-  title: string;
-  text: string;
-  /** The line above the progress bar; null when there is nowhere to go. */
-  redirecting: string | null;
-  /** The button that goes there now; null when there is nowhere to go. */
-  action: string | null;
-}
-
 export const GOOGLE_ACTION = "Dejar reseña en Google";
 
-/** What the page says after the stars, by where they lead. */
-export const outcomeCopy = (destination: FeedbackDestination): OutcomeCopy => {
-  switch (destination) {
+/** The quiet link under the comment box: Google's policy keeps a way there for every rating. */
+export const GOOGLE_QUIET_ACTION = "También puedes dejar tu opinión en Google";
+
+/**
+ * What the page shows after the stars. The page never moves on by itself:
+ * - GOOGLE: 5 stars, with a prominent button to the clinic's Google reviews;
+ * - COMMENT: 1-4 stars, a free-text box kept in Voone for the clinic;
+ * - THANKS: 5 stars at a clinic with no Google link.
+ */
+export type ResultKind = "GOOGLE" | "COMMENT" | "THANKS";
+
+export const resultKind = (
+  outcome: Pick<RatingOutcome, "rating" | "destination" | "asksComment" | "url">,
+): ResultKind => {
+  if (outcome.asksComment ?? outcome.rating < GOOGLE_MIN_RATING) return "COMMENT";
+
+  return outcome.destination === "GOOGLE" && outcome.url ? "GOOGLE" : "THANKS";
+};
+
+export interface ResultCopy {
+  title: string;
+  text: string;
+}
+
+export const resultCopy = (kind: ResultKind): ResultCopy => {
+  switch (kind) {
     case "GOOGLE":
       return {
         title: "¡Nos alegra saber que has disfrutado de tu visita!",
-        text: "Muchas gracias por tu confianza. Un minuto de tu tiempo puede marcar una gran diferencia para nosotros. Comparte tu experiencia en Google y ayúdanos a seguir creciendo.",
-        redirecting: "Te llevamos a Google para dejar tu reseña…",
-        action: GOOGLE_ACTION,
+        text: "Muchas gracias por tu confianza. ¿Nos ayudas dejando tu reseña en Google? Solo te llevará un minuto y para nosotros marca una gran diferencia.",
       };
-    case "FORM":
+    case "COMMENT":
       return {
         title: "¡Gracias por tu valoración!",
-        text: "Queremos seguir mejorando. ¿Hay algo que podríamos hacer mejor en tu próxima visita?",
-        redirecting: "Te llevamos a un breve formulario…",
-        action: "Ir al formulario",
+        text: "Queremos seguir mejorando. ¿Qué podríamos hacer mejor en tu próxima visita?",
       };
-    case "NONE":
+    case "THANKS":
       return {
         title: "¡Gracias por tu valoración!",
         text: "Hemos recibido tu opinión. Nos ayuda mucho a seguir mejorando.",
-        redirecting: null,
-        action: null,
       };
   }
 };
 
-const HEX = /^#([0-9a-f]{6})$/i;
-
-/** Relative luminance (WCAG) of a #rrggbb colour. */
-const luminance = (hex: string): number => {
-  const value = Number.parseInt(hex.slice(1), 16);
-  const channel = (shift: number) => {
-    const c = ((value >> shift) & 0xff) / 255;
-
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-
-  return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
-};
-
-export const DEFAULT_ACCENT = "#2d211e";
-
-/**
- * The clinic's pass colour for the progress bar, when it stands out on the page's light beige
- * (at least 3:1, the contrast WCAG asks of a graphic); otherwise the page's own dark brown.
- */
-export const accentColor = (color: string | null | undefined): string => {
-  if (!color || !HEX.test(color)) return DEFAULT_ACCENT;
-
-  const track = luminance("#efe6dc");
-  const contrast = (track + 0.05) / (luminance(color) + 0.05);
-
-  return contrast >= 3 ? color : DEFAULT_ACCENT;
+/** After the comment is sent. */
+export const COMMENT_SENT_COPY: ResultCopy = {
+  title: "¡Gracias por contárnoslo!",
+  text: "Hemos recibido tu comentario. El equipo lo leerá para seguir mejorando.",
 };

@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
-import { BarChart3, Crown, Gift, PiggyBank, ReceiptText, Sparkles, Trophy, UsersRound } from "lucide-react";
+import { BarChart3, Crown, Gift, PiggyBank, ReceiptText, Sparkles, Star, Trophy, UserPlus, UsersRound } from "lucide-react";
 
 import { ApiError, type Member } from "@/lib/api-client";
 import { fetchDashboardOverview } from "@/lib/dashboard-overview-server";
 import {
   formatMoneySpentTotal,
   formatRewardsRedeemedThisMonth,
+  referralsDetail,
   topClientRows,
 } from "@/lib/dashboard-overview";
 import { formatCount } from "@/lib/money";
@@ -73,11 +74,13 @@ export default async function MetricsPage() {
         </div>
       </div>
 
-      <div data-tour="metrics-cards" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div data-tour="metrics-cards" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <MetricCard icon={UsersRound} eyebrow="Miembros" value={formatCount(metrics.totalMembers)} detail={`${metrics.activeWalletMembers} con Wallet activo`} tone="dark" />
         <MetricCard icon={Crown} eyebrow="Niveles" value={metrics.totalTiers.toString()} detail={`${metrics.leadingTier?.tier ?? "Sin nivel"} lidera la base`} />
         <MetricCard icon={PiggyBank} eyebrow="Dinero gastado" value={formatMoneySpentTotal(overview)} detail="Total pagado por tus clientes" />
         <MetricCard icon={Gift} eyebrow="Canjes este mes" value={formatRewardsRedeemedThisMonth(overview)} detail="Recompensas entregadas en el mes" />
+        <MetricCard icon={UserPlus} eyebrow="Referidos" value={formatCount(overview?.referralsCounted)} detail={referralsDetail(overview)} />
+        <MetricCard icon={Star} eyebrow="Reseñas 5★ en Google" value={formatCount(overview?.fiveStarGoogleClicks)} detail="Valoraron con 5 estrellas y pulsaron «Dejar reseña en Google»" />
       </div>
 
       <div data-tour="metrics-breakdown" className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">

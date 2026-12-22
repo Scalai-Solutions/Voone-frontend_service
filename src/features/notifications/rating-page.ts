@@ -7,8 +7,8 @@ import type {
 
 /**
  * The review request's opt-in rating page, on the settings card: instead of linking straight to
- * Google, the message carries the client's own {feedback_link} every N visits, and their stars
- * send them on to Google (4-5) or the clinic's form (1-3).
+ * Google, the message carries the client's own {feedback_link} every N visits. On the page,
+ * 5 stars are asked to review the clinic on Google and 1-4 leave a comment kept in Voone.
  *
  * Shown only when both sides have it: the catalog entry declares `ratingPage` and the settings
  * carry `ratingPageEnabled`. An older backend sends neither, and the card stays as it was.
@@ -16,10 +16,7 @@ import type {
 
 export const FEEDBACK_LINK = "feedback_link";
 
-type RatingPageClinic = Pick<
-  NotificationSettings,
-  "ratingPageEnabled" | "ratingEveryVisits" | "googleFormUrl"
->;
+type RatingPageClinic = Pick<NotificationSettings, "ratingPageEnabled" | "ratingEveryVisits">;
 
 export const offersRatingPage = (
   entry: Pick<AutomationCatalogEntry, "ratingPage">,
@@ -56,7 +53,6 @@ export interface RatingPageDraft {
   enabled: boolean;
   /** As typed, so the field can be empty while editing. */
   everyVisits: string;
-  formUrl: string;
 }
 
 export const ratingPageDraftFrom = (
@@ -65,7 +61,6 @@ export const ratingPageDraftFrom = (
 ): RatingPageDraft => ({
   enabled: clinic.ratingPageEnabled === true,
   everyVisits: String(clinic.ratingEveryVisits ?? entry.ratingPage?.everyVisits.default ?? ""),
-  formUrl: clinic.googleFormUrl ?? "",
 });
 
 /** The whole number typed, or null when it is not one inside the range. */
@@ -80,23 +75,12 @@ export const parseEveryVisits = (
   return value >= range.min && value <= range.max ? value : null;
 };
 
-const isHttpsUrl = (text: string): boolean => {
-  if (!/^https:\/\/\S+$/i.test(text)) return false;
-
-  try {
-    return Boolean(new URL(text).hostname);
-  } catch {
-    return false;
-  }
-};
-
 /** What stops the block from being saved, in the words the card shows; null when it can be. */
 export const ratingPageProblem = (
   entry: Pick<AutomationCatalogEntry, "ratingPage">,
   draft: RatingPageDraft,
 ): string | null => {
   const range = entry.ratingPage?.everyVisits;
-  const formUrl = draft.formUrl.trim();
 
   // Switched off, the fields are hidden and not saved (below): nothing there can block the save.
   if (!draft.enabled) return null;
@@ -104,13 +88,6 @@ export const ratingPageProblem = (
   if (range && parseEveryVisits(draft.everyVisits, range) === null) {
     return `Escribe un número de visitas entre ${range.min} y ${range.max}.`;
   }
-  if (formUrl && !isHttpsUrl(formUrl)) {
-    return "El enlace del formulario debe empezar por https://";
-  }
-  if (draft.enabled && !formUrl) {
-    return "Añade el enlace de tu formulario de Google para activar la página de valoración.";
-  }
-
   return null;
 };
 
@@ -128,7 +105,6 @@ export const ratingPagePatch = (
 ): NotificationSettingsPatch | null => {
   const range = entry.ratingPage?.everyVisits;
   const everyVisits = range ? parseEveryVisits(draft.everyVisits, range) : null;
-  const formUrl = draft.formUrl.trim() || null;
   const wasOn = clinic.ratingPageEnabled === true;
   const patch: NotificationSettingsPatch = {};
   const copy: Partial<AutomationSetting> = {};
@@ -138,7 +114,6 @@ export const ratingPagePatch = (
   if (draft.enabled && everyVisits !== null && everyVisits !== clinic.ratingEveryVisits) {
     patch.ratingEveryVisits = everyVisits;
   }
-  if (draft.enabled && formUrl !== (clinic.googleFormUrl ?? null)) patch.googleFormUrl = formUrl;
 
   if (draft.enabled && !wasOn && entry.ratingPage && !usesFeedbackLink(setting.body)) {
     copy.body = entry.ratingPage.body;

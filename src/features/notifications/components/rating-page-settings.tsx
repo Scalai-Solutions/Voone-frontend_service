@@ -32,7 +32,7 @@ const saveButton =
   "inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-[#d9cabd] bg-white px-4 text-sm font-semibold text-[#5c4a42] transition hover:bg-[#f7efe8] disabled:cursor-not-allowed disabled:opacity-40";
 
 /**
- * The review request's rating page switch, with how often to ask and the clinic's form. Saved as
+ * The review request's rating page switch, with how often to ask. Saved as
  * one change, which also switches the message's copy between the page's and the original, so the
  * message always carries the right link for the mode.
  */
@@ -57,10 +57,9 @@ export function RatingPageSettings({
   const titleId = React.useId();
   const everyId = React.useId();
   const everyHintId = React.useId();
-  const formId = React.useId();
 
   // Follow the saved values when they change (set during render, not in an effect).
-  const savedKey = `${clinic.ratingPageEnabled}|${clinic.ratingEveryVisits}|${clinic.googleFormUrl}`;
+  const savedKey = `${clinic.ratingPageEnabled}|${clinic.ratingEveryVisits}`;
   const [seen, setSeen] = React.useState(savedKey);
 
   if (seen !== savedKey) {
@@ -143,8 +142,8 @@ export function RatingPageSettings({
       </div>
 
       <ul className="mt-3 grid gap-1 text-xs leading-5 text-[#5c4a42]">
-        <li>4–5 estrellas → tu enlace de reseñas de Google</li>
-        <li>1–3 estrellas → tu formulario de Google</li>
+        <li>5 estrellas → se le pide una reseña en Google, con un botón</li>
+        <li>1–4 estrellas → deja un comentario que verás en Opiniones</li>
         <li>Tras valorar, no se le vuelve a preguntar</li>
       </ul>
 
@@ -180,26 +179,6 @@ export function RatingPageSettings({
                 ? `Escribe un número entre ${page.everyVisits.min} y ${page.everyVisits.max}.`
                 : `Se pregunta en la visita ${[1, 2, 3].map((n) => n * every).join(", ")}… hasta que valore.`}
             </p>
-          </div>
-
-          <div>
-            <label htmlFor={formId} className={labelClass}>
-              Enlace del formulario de Google
-            </label>
-            <p className="mt-1 text-xs leading-5 text-[#806d63]">
-              Aquí llegan las valoraciones de 1 a 3 estrellas. En Google Forms: Enviar &gt;
-              icono del enlace &gt; copiar. Debe empezar por https://
-            </p>
-            <input
-              id={formId}
-              type="url"
-              inputMode="url"
-              value={draft.formUrl}
-              maxLength={500}
-              placeholder="https://forms.gle/…"
-              onChange={(event) => update({ formUrl: event.target.value })}
-              className={cn(inputClass, "mt-2")}
-            />
           </div>
         </div>
       ) : null}

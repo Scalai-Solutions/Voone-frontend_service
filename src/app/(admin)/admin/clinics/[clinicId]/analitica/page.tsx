@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { BarChart3, Gift, PiggyBank, ReceiptText, Sparkles, Trophy, UsersRound, WalletCards, Coins, TrendingUp } from "lucide-react";
+import { BarChart3, Gift, PiggyBank, ReceiptText, Sparkles, Star, Trophy, UserPlus, UsersRound, WalletCards, Coins, TrendingUp } from "lucide-react";
 
 import { ClinicLinkQrCard } from "@/components/admin/clinic-link-qr-card";
 import { MetricCard, ProgressRow, RankingCard, TierTile } from "@/components/shared/metrics-kit";
@@ -19,6 +19,7 @@ import {
   formatPointsIssuedThisMonth,
   formatRevenueThisMonth,
   formatRewardsRedeemedThisMonth,
+  referralsDetail,
   topClientRows,
 } from "@/lib/dashboard-overview";
 import { buildMetrics } from "@/lib/member-metrics";
@@ -87,6 +88,8 @@ export default async function ClinicAnalyticsPage({ params }: PageProps<"/admin/
           <MetricCard icon={TrendingUp} eyebrow="Ingresos este mes" value={formatRevenueThisMonth(overview)} detail="Pagado en visitas este mes" />
           <MetricCard icon={PiggyBank} eyebrow="Dinero gastado" value={formatMoneySpentTotal(overview)} detail="Total pagado por los clientes" />
           <MetricCard icon={Gift} eyebrow="Canjes este mes" value={formatRewardsRedeemedThisMonth(overview)} detail="Recompensas entregadas en el mes" />
+          <MetricCard icon={UserPlus} eyebrow="Referidos" value={formatCount(overview?.referralsCounted)} detail={referralsDetail(overview)} />
+          <MetricCard icon={Star} eyebrow="Reseñas 5★ en Google" value={formatCount(overview?.fiveStarGoogleClicks)} detail="Valoraron con 5 estrellas y pulsaron «Dejar reseña en Google»" />
         </div>
         {overview === null ? <Notice>No se pudieron cargar las métricas del centro. Las cifras se muestran como «{MISSING}».</Notice> : null}
       </section>
