@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { BarChart3, Gift, PiggyBank, ReceiptText, Sparkles, Star, Trophy, UserPlus, UsersRound, WalletCards, Coins, TrendingUp } from "lucide-react";
+import { BarChart3, Gift, PiggyBank, ReceiptText, Sparkles, Star, Trophy, UserPlus, UsersRound, Coins, TrendingUp } from "lucide-react";
 
 import { ClinicLinkQrCard } from "@/components/admin/clinic-link-qr-card";
 import { MetricCard, ProgressRow, RankingCard, TierTile } from "@/components/shared/metrics-kit";
@@ -83,7 +83,6 @@ export default async function ClinicAnalyticsPage({ params }: PageProps<"/admin/
         <SectionTitle eyebrow="Indicadores" title="Métricas generales" />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <MetricCard icon={UsersRound} eyebrow="Miembros" value={formatCount(overview?.activeMembers ?? clinic.members)} detail={metrics ? `${formatCount(metrics.activeWalletMembers)} con Wallet activo` : "Miembros activos del centro"} tone="dark" />
-          <MetricCard icon={WalletCards} eyebrow="Pases en Wallet" value={formatCount(overview?.walletAdds)} detail="Tarjetas añadidas a Apple o Google Wallet" />
           <MetricCard icon={Coins} eyebrow="Puntos este mes" value={formatPointsIssuedThisMonth(overview)} detail={`Puntos emitidos en ${monthLabel.toLowerCase()}`} />
           <MetricCard icon={TrendingUp} eyebrow="Ingresos este mes" value={formatRevenueThisMonth(overview)} detail="Pagado en visitas este mes" />
           <MetricCard icon={PiggyBank} eyebrow="Dinero gastado" value={formatMoneySpentTotal(overview)} detail="Total pagado por los clientes" />
