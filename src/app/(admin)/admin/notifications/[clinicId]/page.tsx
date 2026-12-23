@@ -72,6 +72,7 @@ const TYPE_LABELS: Record<string, string> = {
   BONO_REMINDER: "Inactive bono reminder",
   REVIEW_REQUEST: "Google review request",
   REFERRAL_PROMO: "Referral program push",
+  REWARD_EXPIRING: "Reward about to expire",
   BROADCAST: "Broadcast",
   SEGMENT: "Segment",
   SINGLE: "Single member",

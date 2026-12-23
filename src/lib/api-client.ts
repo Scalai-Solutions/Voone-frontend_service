@@ -358,7 +358,8 @@ export type NotificationType =
   | "BIRTHDAY"
   | "BONO_REMINDER"
   | "REVIEW_REQUEST"
-  | "REFERRAL_PROMO";
+  | "REFERRAL_PROMO"
+  | "REWARD_EXPIRING";
 export type NotificationStatus =
   "QUEUED" | "PROCESSING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "CANCELLED";
 export type NotificationDeliveryStatus =
@@ -494,13 +495,14 @@ export type AutomationEvent =
   | "BONO_INACTIVE"
   | "REVIEW_REQUEST"
   | "REFERRAL_PROMO"
-  | "TIER_UPGRADE";
+  | "TIER_UPGRADE"
+  | "REWARD_EXPIRING";
 
 /** A clinic's own value an automation needs before it can be switched on. */
 export type ClinicVariableKey = "googleReviewUrl";
 
 /** A timing threshold a clinic can tune per automation (mirrors the backend catalog). */
-export type TimingKey = "inactiveDays" | "minVisits" | "activeDays";
+export type TimingKey = "inactiveDays" | "minVisits" | "activeDays" | "daysBefore";
 
 export interface TimingField {
   key: TimingKey;
