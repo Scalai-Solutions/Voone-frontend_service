@@ -358,7 +358,8 @@ export type NotificationType =
   | "BIRTHDAY"
   | "BONO_REMINDER"
   | "REVIEW_REQUEST"
-  | "REFERRAL_PROMO";
+  | "REFERRAL_PROMO"
+  | "REWARD_EXPIRING";
 export type NotificationStatus =
   "QUEUED" | "PROCESSING" | "SENT" | "PARTIAL_FAILED" | "FAILED" | "CANCELLED";
 export type NotificationDeliveryStatus =
@@ -494,13 +495,14 @@ export type AutomationEvent =
   | "BONO_INACTIVE"
   | "REVIEW_REQUEST"
   | "REFERRAL_PROMO"
-  | "TIER_UPGRADE";
+  | "TIER_UPGRADE"
+  | "REWARD_EXPIRING";
 
 /** A clinic's own value an automation needs before it can be switched on. */
 export type ClinicVariableKey = "googleReviewUrl";
 
 /** A timing threshold a clinic can tune per automation (mirrors the backend catalog). */
-export type TimingKey = "inactiveDays" | "minVisits" | "activeDays";
+export type TimingKey = "inactiveDays" | "minVisits" | "activeDays" | "daysBefore";
 
 export interface TimingField {
   key: TimingKey;
@@ -639,6 +641,12 @@ export interface DashboardOverview {
   rewardsRedeemedThisMonth?: number;
   /** Top five by euros this month, biggest first. */
   topClientsThisMonth?: TopClientThisMonth[];
+  /** Referrals that count so far (the referred person has paid), all time. */
+  referralsCounted?: number;
+  /** Every referral recorded at sign-up, counted or still waiting for a first payment. */
+  referralsTotal?: number;
+  /** 5-star ratings that pressed the rating page's Google review button, all time. */
+  fiveStarGoogleClicks?: number;
 }
 
 const appleEnabled = process.env.NEXT_PUBLIC_APPLE_WALLET_ENABLED === "true";
@@ -1049,8 +1057,10 @@ export interface ReviewFeedbackItem {
   ratedAt: string;
   /** The page sent the client on to the clinic's Google reviews. */
   googleClicked: boolean;
-  /** The page sent the client on to the clinic's own form. */
+  /** The page sent the client on to the clinic's own form (ratings from before comments). */
   formClicked: boolean;
+  /** What the client wrote under 1-4 stars; null or absent (older backend) when nothing. */
+  comment?: string | null;
 }
 
 export interface ReviewFeedbackListResponse {
@@ -1629,16 +1639,23 @@ export async function getBillingCheckoutUrl(
 // The review request's link. No login: the token in the link is the key, and it opens one
 // member's one request. Like the sign-up above, nothing here falls back to mock data.
 
-/** Where the stars lead: Google for 4-5, the clinic's form for 1-3, NONE if that link is unset. */
+/**
+ * What the page asks after the stars: GOOGLE (5 stars, the clinic has a Google link) shows a
+ * prominent button to Google; NONE does not. FORM is what an older backend sent for 1-3 stars.
+ */
 export type FeedbackDestination = "GOOGLE" | "FORM" | "NONE";
 
 export interface RatingOutcome {
   rating: number;
   destination: FeedbackDestination;
-  /** The destination's link; null when the destination is NONE. */
+  /** The Google link for the prominent button; null unless destination is GOOGLE. */
   url: string | null;
   /** The clinic's Google link, offered after any rating (Google's policy). */
   googleUrl: string | null;
+  /** Whether the page asks for a written comment (1-4 stars). Absent from an older backend. */
+  asksComment?: boolean;
+  /** The comment already left on this link. */
+  comment?: string | null;
 }
 
 export interface RatingPageData {
@@ -1662,6 +1679,14 @@ export async function submitRating(token: string, rating: number) {
   return apiFetch<RatingOutcome>(`${reviewFeedbackPath(token)}/rating`, {
     method: "POST",
     body: JSON.stringify({ rating }),
+  });
+}
+
+/** Saves what the client wrote under 1-4 stars (blank clears it). */
+export async function submitRatingComment(token: string, comment: string) {
+  return apiFetch<RatingOutcome>(`${reviewFeedbackPath(token)}/comment`, {
+    method: "POST",
+    body: JSON.stringify({ comment }),
   });
 }
 

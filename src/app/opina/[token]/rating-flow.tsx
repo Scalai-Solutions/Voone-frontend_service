@@ -5,12 +5,13 @@ import { Star } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import {
+  COMMENT_SENT_COPY,
   GOOGLE_ACTION,
-  REDIRECT_MS,
+  GOOGLE_QUIET_ACTION,
+  MAX_COMMENT_LENGTH,
   STAR_COUNT,
-  accentColor,
-  outcomeCopy,
-  progressPercent,
+  resultCopy,
+  resultKind,
   starAt,
   starForKey,
   starLabel,
@@ -19,24 +20,20 @@ import {
   ApiError,
   recordRatingClick,
   submitRating,
+  submitRatingComment,
   type RatingOutcome,
-  type RatingPageData,
 } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 type Phase =
   | { kind: "rate"; error: string | null }
   | { kind: "saving"; rating: number }
-  /**
-   * `redirect`: run the bar and move on. Off for a link opened again after rating.
-   * `fresh`: reached by rating on this page (not by opening a rated link), so it is announced.
-   */
-  | { kind: "result"; outcome: RatingOutcome; redirect: boolean; fresh: boolean };
-
-type ClickTarget = "google" | "form";
+  /** `fresh`: reached by rating on this page (not by opening a rated link), so it is announced. */
+  | { kind: "result"; outcome: RatingOutcome; fresh: boolean };
 
 const SAVE_ERROR = "No hemos podido guardar tu valoración. Inténtalo de nuevo.";
 const LINK_ERROR = "Este enlace no es válido.";
+const COMMENT_ERROR = "No hemos podido enviar tu comentario. Inténtalo de nuevo.";
 
 /** A tap that saves also fires a click; one within this window is the same tap. */
 const SAME_TAP_MS = 800;
@@ -51,24 +48,22 @@ const textButton =
   "inline-flex min-h-10 items-center justify-center rounded-full px-3 text-sm font-semibold text-[#8a766b] underline-offset-4 transition hover:text-[#2d211e] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c5a26e]";
 
 /**
- * The rating page's card: the stars, then where they lead. Lifting the finger saves the stars
- * (so a client who closes the page right after is still counted), a bar runs from 0 to 100 %
- * and the page moves on to Google (4-5) or the clinic's form (1-3). Opening the page alone saves
- * nothing.
+ * The rating page's card: the stars, then what they lead to. Lifting the finger saves the stars
+ * (so a client who closes the page right after is still counted). 1-4 stars get a comment box,
+ * kept in Voone for the clinic, with a quiet link to Google; 5 stars get a prominent button to
+ * the clinic's Google reviews. The page never moves on by itself. Opening it alone saves nothing.
  */
 export function RatingFlow({
   token,
-  clinic,
   initialOutcome,
 }: {
   token: string;
-  clinic: RatingPageData["clinic"];
   initialOutcome: RatingOutcome | null;
 }) {
   const reduce = useReducedMotion() ?? false;
   const [phase, setPhase] = React.useState<Phase>(() =>
     initialOutcome
-      ? { kind: "result", outcome: initialOutcome, redirect: false, fresh: false }
+      ? { kind: "result", outcome: initialOutcome, fresh: false }
       : { kind: "rate", error: null },
   );
   const [selected, setSelected] = React.useState(initialOutcome?.rating ?? 0);
@@ -86,7 +81,7 @@ export function RatingFlow({
     try {
       const outcome = await submitRating(token, rating);
 
-      setPhase({ kind: "result", outcome, redirect: outcome.url !== null, fresh: true });
+      setPhase({ kind: "result", outcome, fresh: true });
     } catch (error) {
       setPhase({
         kind: "rate",
@@ -97,25 +92,8 @@ export function RatingFlow({
     }
   };
 
-  const record = (target: ClickTarget) => recordRatingClick(token, target);
-  const stopRedirect = () =>
-    setPhase((current) => (current.kind === "result" ? { ...current, redirect: false } : current));
-
-  // Back from Google or the form, the browser may restore this page as it was left. Its bar has
-  // already run, so show the buttons instead of a finished countdown.
-  React.useEffect(() => {
-    const restored = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-
-      setPhase((current) =>
-        current.kind === "result" ? { ...current, redirect: false } : current,
-      );
-    };
-
-    window.addEventListener("pageshow", restored);
-
-    return () => window.removeEventListener("pageshow", restored);
-  }, []);
+  const recordGoogle = () => recordRatingClick(token, "google");
+  const saveComment = (text: string) => submitRatingComment(token, text);
 
   const step = phase.kind === "result" ? "result" : "rate";
 
@@ -132,12 +110,9 @@ export function RatingFlow({
           {phase.kind === "result" ? (
             <ResultStep
               outcome={phase.outcome}
-              redirect={phase.redirect}
               announce={phase.fresh}
-              reduce={reduce}
-              accent={accentColor(clinic.color)}
-              onRecord={record}
-              onStopRedirect={stopRedirect}
+              onGoogle={recordGoogle}
+              onSaveComment={saveComment}
               onChange={() => {
                 setChanging(true);
                 setPhase({ kind: "rate", error: null });
@@ -387,31 +362,23 @@ function StarPicker({
 
 function ResultStep({
   outcome,
-  redirect,
   announce,
-  reduce,
-  accent,
-  onRecord,
-  onStopRedirect,
+  onGoogle,
+  onSaveComment,
   onChange,
 }: {
   outcome: RatingOutcome;
-  redirect: boolean;
   /** Move focus to the heading: the screen changed under the client's stars. */
   announce: boolean;
-  reduce: boolean;
-  accent: string;
-  /** Records where the client went: best effort, sent as the page leaves. */
-  onRecord: (target: ClickTarget) => void;
-  onStopRedirect: () => void;
+  /** Records that the client pressed a Google button: best effort, sent as the page leaves. */
+  onGoogle: () => void;
+  onSaveComment: (text: string) => Promise<RatingOutcome>;
   onChange: () => void;
 }) {
-  const copy = outcomeCopy(outcome.destination);
-  const target: ClickTarget = outcome.destination === "GOOGLE" ? "google" : "form";
-  // Google's policy: every rating keeps a way to leave a Google review, not only the high ones.
-  const googleLink = outcome.destination !== "GOOGLE" ? outcome.googleUrl : null;
+  const kind = resultKind(outcome);
+  const [sent, setSent] = React.useState(() => Boolean(outcome.comment));
+  const copy = kind === "COMMENT" && sent ? COMMENT_SENT_COPY : resultCopy(kind);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
-  const url = outcome.url;
 
   // Announce the new screen to screen readers, who would otherwise stay on the old stars. A
   // link opened again starts here, so its page reads from the top as usual.
@@ -420,12 +387,6 @@ function ResultStep({
   React.useEffect(() => {
     if (announceOnMount.current) headingRef.current?.focus();
   }, []);
-
-  /** A button got there before the bar: the bar must not navigate a second time. */
-  const follow = (to: ClickTarget) => {
-    onRecord(to);
-    onStopRedirect();
-  };
 
   return (
     <div className="text-center">
@@ -456,28 +417,38 @@ function ResultStep({
         {copy.text}
       </p>
 
-      {redirect && url && copy.redirecting ? (
-        <RedirectBar
-          label={copy.redirecting}
-          accent={accent}
-          reduce={reduce}
-          // The bar stays full while the browser leaves.
-          onDone={() => {
-            onRecord(target);
-            window.location.assign(url);
+      {kind === "COMMENT" ? (
+        <CommentForm
+          initial={outcome.comment ?? ""}
+          sent={sent}
+          onSave={async (text) => {
+            const saved = await onSaveComment(text);
+
+            setSent(Boolean(saved.comment));
           }}
+          onEdit={() => setSent(false)}
         />
       ) : null}
 
       <div className="mt-7 grid gap-2">
-        {url && copy.action ? (
-          <a href={url} onClick={() => follow(target)} className={primaryButton}>
-            {copy.action}
+        {kind === "GOOGLE" && outcome.url ? (
+          <a
+            href={outcome.url}
+            onClick={onGoogle}
+            className={cn(primaryButton, "min-h-14 gap-2 text-base")}
+          >
+            <Star aria-hidden className="h-5 w-5 fill-[#e6b450] text-[#e6b450]" />
+            {GOOGLE_ACTION}
           </a>
         ) : null}
-        {googleLink ? (
-          <a href={googleLink} onClick={() => follow("google")} className={textButton}>
-            {GOOGLE_ACTION}
+        {kind === "COMMENT" && outcome.googleUrl ? (
+          // Google's policy: every rating keeps a way to Google, kept quiet below the comment.
+          <a
+            href={outcome.googleUrl}
+            onClick={onGoogle}
+            className="mx-auto inline-flex min-h-9 items-center px-2 text-xs text-[#a59a90] underline underline-offset-4 transition hover:text-[#7d746b]"
+          >
+            {GOOGLE_QUIET_ACTION}
           </a>
         ) : null}
         <button type="button" onClick={onChange} className={textButton}>
@@ -488,70 +459,86 @@ function ResultStep({
   );
 }
 
-/** The 0 → 100 % bar, with where it leads written above it. Calls `onDone` once, at 100 %. */
-function RedirectBar({
-  label,
-  accent,
-  reduce,
-  onDone,
+/** The free-text box for 1-4 stars. Once sent it shows the text back, with a way to edit it. */
+function CommentForm({
+  initial,
+  sent,
+  onSave,
+  onEdit,
 }: {
-  label: string;
-  accent: string;
-  reduce: boolean;
-  onDone: () => void;
+  initial: string;
+  sent: boolean;
+  onSave: (text: string) => Promise<void>;
+  onEdit: () => void;
 }) {
-  const [percent, setPercent] = React.useState(0);
-  const done = React.useRef(onDone);
-  const stepped = React.useRef(reduce);
+  const [text, setText] = React.useState(initial);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const fieldId = React.useId();
+  const hintId = React.useId();
+  const empty = text.trim().length === 0;
 
-  React.useEffect(() => {
-    done.current = onDone;
-    stepped.current = reduce;
-  });
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saving || empty) return;
 
-  React.useEffect(() => {
-    const start = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const elapsed = now - start;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(text);
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.status === 404 ? LINK_ERROR : COMMENT_ERROR);
+    } finally {
+      setSaving(false);
+    }
+  };
 
-      setPercent(progressPercent(elapsed, REDIRECT_MS, stepped.current));
-
-      if (elapsed >= REDIRECT_MS) {
-        done.current();
-
-        return;
-      }
-
-      frame = requestAnimationFrame(tick);
-    };
-
-    frame = requestAnimationFrame(tick);
-
-    return () => cancelAnimationFrame(frame);
-  }, []);
+  if (sent) {
+    return (
+      <div className="mt-6 text-left">
+        <p className="whitespace-pre-line rounded-2xl border border-[#eee5da] bg-white/70 px-4 py-3 text-sm leading-6 text-[#5c4a42]">
+          {text.trim()}
+        </p>
+        <button type="button" onClick={onEdit} className={cn(textButton, "mt-1 px-1")}>
+          Editar comentario
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="mt-7 text-left">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-sm font-semibold text-[#3e3934]">{label}</p>
-        <span aria-hidden className="text-sm font-semibold tabular-nums text-[#8b8379]">
-          {percent}%
-        </span>
-      </div>
-      <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.floor(percent / 10) * 10}
-        className="mt-2.5 h-2 overflow-hidden rounded-full bg-[#efe6dc]"
+    <form onSubmit={submit} className="mt-6 text-left">
+      <label htmlFor={fieldId} className="text-sm font-semibold text-[#3e3934]">
+        Tu comentario
+      </label>
+      <textarea
+        id={fieldId}
+        value={text}
+        maxLength={MAX_COMMENT_LENGTH}
+        rows={5}
+        aria-describedby={hintId}
+        placeholder="Cuéntanos tu experiencia…"
+        onChange={(event) => {
+          setText(event.target.value);
+          setError(null);
+        }}
+        className="mt-2 block w-full resize-none rounded-2xl border border-[#e2d5c8] bg-white px-4 py-3 text-[0.95rem] leading-6 text-[#2d211e] outline-none transition placeholder:text-[#b3a398] focus:border-[#c5a26e] focus:ring-2 focus:ring-[#c5a26e]/30"
+      />
+      <p id={hintId} className="mt-1.5 text-xs text-[#8b8379]">
+        Solo lo verá el equipo del centro.
+      </p>
+      {error ? (
+        <p role="alert" className="mt-2 text-sm font-semibold text-[#b94135]">
+          {error}
+        </p>
+      ) : null}
+      <button
+        type="submit"
+        disabled={saving || empty}
+        className={cn(primaryButton, "mt-4 disabled:cursor-not-allowed disabled:opacity-50")}
       >
-        <div
-          className="h-full rounded-full"
-          style={{ width: `${percent}%`, backgroundColor: accent }}
-        />
-      </div>
-    </div>
+        {saving ? "Enviando…" : "Enviar comentario"}
+      </button>
+    </form>
   );
 }

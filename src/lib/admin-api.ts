@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ApiError, type Clinic, type DashboardOverview, type Member, type WalletInfrastructure } from "@/lib/api-client";
+import { ApiError, type Clinic, type DashboardOverview, type Member, type NotificationType, type WalletInfrastructure } from "@/lib/api-client";
 import { unresolvedCount, type ChangeRequestPage } from "@/lib/admin-change-requests";
 import type { ProgramListItem } from "@/lib/onboarding-api";
 import { staffFetch } from "@/lib/staff-api";
@@ -55,6 +55,45 @@ export function getAdminClinic(clinicId: string) {
 
 export function getAdminMembers() {
   return adminFetch<Member[]>("/v1/admin/members");
+}
+
+/** Every clinic's figures added together (sandbox clinics left out), for the admin metrics panel. */
+export interface PlatformMetrics {
+  generatedAt: string;
+  clinics: { total: number; active: number };
+  members: { total: number; withWallet: number; newThisMonth: number };
+  money: { spentTotalCents: number; spentThisMonthCents: number; averagePerMemberCents: number };
+  rewards: { issued: number; redeemed: number; redeemedThisMonth: number };
+  tiers: Array<{ tier: string; members: number; spentCents: number; averageSpentCents: number }>;
+  communications: {
+    sent: number;
+    sentThisMonth: number;
+    broadcasts: number;
+    byType: Array<{ type: NotificationType; sent: number; sentThisMonth: number }>;
+  };
+  referrals: { total: number; counted: number };
+  reviews: {
+    requested: number;
+    rated: number;
+    averageRating: number | null;
+    fiveStar: number;
+    fiveStarGoogleClicks: number;
+    comments: number;
+  };
+  clinicsBreakdown: Array<{
+    id: string;
+    name: string;
+    isActive: boolean;
+    members: number;
+    spentCents: number;
+    referrals: number;
+    communicationsSent: number;
+    fiveStarGoogleClicks: number;
+  }>;
+}
+
+export function getAdminMetrics() {
+  return adminFetch<PlatformMetrics>("/v1/admin/metrics");
 }
 
 export function getAdminWalletInfrastructure() {

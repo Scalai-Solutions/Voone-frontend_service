@@ -6,6 +6,7 @@ import { landingPathFor } from "@/lib/role-landing";
 
 const navItems: ShellNavItem[] = [
   { href: "/admin", label: "Dashboard", icon: "overview" },
+  { href: "/admin/metrics", label: "Métricas", icon: "metrics" },
   { href: "/admin/clinics", label: "Clinics", icon: "clinics" },
   { href: "/admin/templates", label: "Design library", icon: "templates" },
   { href: "/admin/onboarding", label: "Onboarding", icon: "onboarding" },

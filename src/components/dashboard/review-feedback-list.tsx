@@ -46,10 +46,24 @@ function YesNo({ value }: { value: boolean }) {
   );
 }
 
+/** What the client wrote; ratings from before comments sent 1-3 stars to a form instead. */
+function Comment({ text, formClicked }: { text: string | null | undefined; formClicked: boolean }) {
+  if (text) {
+    return (
+      <p className="max-w-[420px] whitespace-pre-line break-words text-[#3e3430]">{text}</p>
+    );
+  }
+
+  return (
+    <span className="text-[#a59a90]">{formClicked ? "Fue al formulario" : "—"}</span>
+  );
+}
+
 /**
  * Opiniones: what clients answered on the review request's rating page, newest first. Only
  * ratings that were sent are listed; opening the link without choosing stars counts for nothing.
- * Google and the form are kept apart, as the clinic asked: they are different outcomes.
+ * 1-4 stars can leave a comment, shown here; "Google" says whether the client pressed the Google
+ * button (for 5 stars, the clinic's count of Google reviews).
  */
 export function ReviewFeedbackList({
   clinicId,
@@ -70,7 +84,8 @@ export function ReviewFeedbackList({
       <h1 className="mt-2 font-serif text-5xl font-semibold tracking-[-0.03em]">Opiniones</h1>
       <p className="mt-3 max-w-2xl text-[#927e72]">
         Lo que tus clientes valoran desde el enlace del mensaje de reseña. Solo lo ve tu equipo.
-        «Google» y «Formulario» dicen adónde fue después cada cliente.
+        Con 1 a 4 estrellas pueden dejarte un comentario; «Google» dice si pulsaron el botón para
+        dejar su reseña en Google.
       </p>
 
       <div className="mt-7">
@@ -97,7 +112,7 @@ export function ReviewFeedbackList({
         {items.length > 0 ? (
           <div className="overflow-hidden rounded-3xl border border-[#e2d5cc] bg-white/80">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[860px] text-left text-sm">
                 <caption className="sr-only">
                   Valoraciones de los clientes, de la más reciente a la más antigua
                 </caption>
@@ -118,8 +133,8 @@ export function ReviewFeedbackList({
                     <th scope="col" className="px-5 py-3 text-center">
                       Google
                     </th>
-                    <th scope="col" className="px-5 py-3 text-center">
-                      Formulario
+                    <th scope="col" className="px-5 py-3">
+                      Comentario
                     </th>
                   </tr>
                 </thead>
@@ -146,8 +161,8 @@ export function ReviewFeedbackList({
                       <td className="px-5 py-3.5 text-center">
                         <YesNo value={item.googleClicked} />
                       </td>
-                      <td className="px-5 py-3.5 text-center">
-                        <YesNo value={item.formClicked} />
+                      <td className="px-5 py-3.5">
+                        <Comment text={item.comment} formClicked={item.formClicked} />
                       </td>
                     </tr>
                   ))}

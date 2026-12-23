@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  DEFAULT_ACCENT,
   GOOGLE_ACTION,
-  accentColor,
-  outcomeCopy,
-  progressPercent,
+  resultCopy,
+  resultKind,
   starAt,
   starForKey,
   starLabel,
@@ -50,60 +48,36 @@ describe("rating page stars", () => {
   });
 });
 
-describe("rating page progress bar", () => {
-  it("runs from 0 to 100 over the redirect time, and stops there", () => {
-    assert.equal(progressPercent(0, 3500), 0);
-    assert.equal(progressPercent(1750, 3500), 50);
-    assert.equal(progressPercent(3499, 3500), 99);
-    assert.equal(progressPercent(3500, 3500), 100);
-    assert.equal(progressPercent(9000, 3500), 100);
-    assert.equal(progressPercent(-5, 3500), 0);
+describe("rating page result", () => {
+  const GOOGLE = "https://g.page/r/abc/review";
+
+  it("asks 1 to 4 stars for a comment", () => {
+    for (const rating of [1, 2, 3, 4]) {
+      assert.equal(
+        resultKind({ rating, destination: "NONE", url: null, asksComment: true }),
+        "COMMENT",
+      );
+    }
   });
 
-  it("moves in quarters for clients who ask for reduced motion", () => {
-    assert.equal(progressPercent(800, 3500, true), 0);
-    assert.equal(progressPercent(1750, 3500, true), 50);
-    assert.equal(progressPercent(3400, 3500, true), 75);
-    assert.equal(progressPercent(3500, 3500, true), 100);
-  });
-});
-
-describe("rating page copy", () => {
-  it("sends 4-5 stars on to Google with the client's thank-you", () => {
-    const copy = outcomeCopy("GOOGLE");
-
-    assert.equal(copy.title, "¡Nos alegra saber que has disfrutado de tu visita!");
-    assert.equal(copy.redirecting, "Te llevamos a Google para dejar tu reseña…");
-    assert.equal(copy.action, GOOGLE_ACTION);
+  it("asks 5 stars for a Google review, by a button", () => {
+    assert.equal(
+      resultKind({ rating: 5, destination: "GOOGLE", url: GOOGLE, asksComment: false }),
+      "GOOGLE",
+    );
+    assert.equal(resultCopy("GOOGLE").title, "¡Nos alegra saber que has disfrutado de tu visita!");
+    assert.equal(GOOGLE_ACTION, "Dejar reseña en Google");
   });
 
-  it("sends 1-3 stars on to the clinic's form", () => {
-    const copy = outcomeCopy("FORM");
-
-    assert.equal(copy.title, "¡Gracias por tu valoración!");
-    assert.equal(copy.redirecting, "Te llevamos a un breve formulario…");
-    assert.equal(copy.action, "Ir al formulario");
+  it("only thanks 5 stars when the clinic has no Google link", () => {
+    assert.equal(
+      resultKind({ rating: 5, destination: "NONE", url: null, asksComment: false }),
+      "THANKS",
+    );
   });
 
-  it("only thanks the client when the clinic has no link to send them to", () => {
-    const copy = outcomeCopy("NONE");
-
-    assert.equal(copy.redirecting, null);
-    assert.equal(copy.action, null);
-  });
-});
-
-describe("rating page accent colour", () => {
-  it("uses the clinic's pass colour when it stands out on the page", () => {
-    assert.equal(accentColor("#1F2937"), "#1F2937");
-    assert.equal(accentColor("#2a2e35"), "#2a2e35");
-  });
-
-  it("falls back to the page's own colour for a pale, missing or malformed one", () => {
-    assert.equal(accentColor("#d8efe3"), DEFAULT_ACCENT);
-    assert.equal(accentColor("#ffffff"), DEFAULT_ACCENT);
-    assert.equal(accentColor(null), DEFAULT_ACCENT);
-    assert.equal(accentColor("navy"), DEFAULT_ACCENT);
-    assert.equal(accentColor("#12345"), DEFAULT_ACCENT);
+  it("decides by the stars when an older backend does not say", () => {
+    assert.equal(resultKind({ rating: 4, destination: "GOOGLE", url: GOOGLE }), "COMMENT");
+    assert.equal(resultKind({ rating: 5, destination: "GOOGLE", url: GOOGLE }), "GOOGLE");
   });
 });

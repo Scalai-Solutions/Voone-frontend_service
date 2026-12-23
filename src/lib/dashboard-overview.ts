@@ -42,3 +42,17 @@ export const topClientRows = (overview: DashboardOverview | null | undefined): T
       name: row.name?.trim() ? row.name : "Cliente",
       amount: formatCents(row.amountCents),
     }));
+
+/** Referrals that count so far, with how many more are waiting for a first payment. */
+export function referralsDetail(overview: DashboardOverview | null): string {
+  const total = overview?.referralsTotal;
+  const counted = overview?.referralsCounted;
+
+  if (typeof total !== "number" || typeof counted !== "number") return "Recomendaciones que ya pagaron";
+
+  const waiting = Math.max(0, total - counted);
+
+  return waiting > 0
+    ? `Ya pagaron su primer tratamiento · ${formatCount(waiting)} pendientes`
+    : "Ya pagaron su primer tratamiento";
+}

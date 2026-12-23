@@ -30,13 +30,11 @@ const entry = {
     everyVisits: { label: "Enviar cada", unit: "visitas", min: 1, max: 20, default: 3 },
   },
 };
-const FORM = "https://forms.gle/abc";
-const off = { ratingPageEnabled: false, ratingEveryVisits: 3, googleFormUrl: null };
-const on = { ratingPageEnabled: true, ratingEveryVisits: 3, googleFormUrl: FORM };
+const off = { ratingPageEnabled: false, ratingEveryVisits: 3 };
+const on = { ratingPageEnabled: true, ratingEveryVisits: 3 };
 const draft = (overrides: Partial<RatingPageDraft> = {}): RatingPageDraft => ({
   enabled: false,
   everyVisits: "3",
-  formUrl: "",
   ...overrides,
 });
 
@@ -65,7 +63,6 @@ describe("rating page on the settings card", () => {
     assert.deepEqual(ratingPageDraftFrom(entry, on), {
       enabled: true,
       everyVisits: "3",
-      formUrl: FORM,
     });
     assert.equal(ratingPageDraftFrom(entry, {}).everyVisits, "3");
   });
@@ -86,24 +83,19 @@ describe("rating page on the settings card", () => {
 });
 
 describe("saving the rating page", () => {
-  it("needs the form link to switch on, and an https one at that", () => {
-    assert.match(ratingPageProblem(entry, draft({ enabled: true })) ?? "", /formulario/);
-    assert.match(
-      ratingPageProblem(entry, draft({ enabled: true, formUrl: "http://forms.gle/abc" })) ?? "",
-      /https:\/\//,
-    );
-    assert.equal(ratingPageProblem(entry, draft({ enabled: true, formUrl: FORM })), null);
+  it("switches on with no form link: 1-4 stars now comment in Voone", () => {
+    assert.equal(ratingPageProblem(entry, draft({ enabled: true })), null);
   });
 
   it("refuses a visit count outside the range", () => {
     assert.match(
-      ratingPageProblem(entry, draft({ enabled: true, everyVisits: "0", formUrl: FORM })) ?? "",
+      ratingPageProblem(entry, draft({ enabled: true, everyVisits: "0" })) ?? "",
       /entre 1 y 20/,
     );
   });
 
   it("can always be switched off, whatever the hidden fields hold", () => {
-    const hidden = draft({ enabled: false, everyVisits: "0", formUrl: "forms.gle/abc" });
+    const hidden = draft({ enabled: false, everyVisits: "0" });
 
     assert.equal(ratingPageProblem(entry, hidden), null);
     assert.deepEqual(ratingPagePatch(entry, on, entry.defaults, hidden), {
@@ -111,12 +103,11 @@ describe("saving the rating page", () => {
     });
   });
 
-  it("switches on with the form link and the page's message in one save", () => {
+  it("switches on with the page's message in one save", () => {
     assert.deepEqual(
-      ratingPagePatch(entry, off, entry.defaults, draft({ enabled: true, formUrl: FORM })),
+      ratingPagePatch(entry, off, entry.defaults, draft({ enabled: true })),
       {
         ratingPageEnabled: true,
-        googleFormUrl: FORM,
         automations: { REVIEW_REQUEST: { body: PAGE_BODY } },
       },
     );
@@ -126,8 +117,8 @@ describe("saving the rating page", () => {
     const own = { header: entry.defaults.header, body: "Mi texto {feedback_link}" };
 
     assert.deepEqual(
-      ratingPagePatch(entry, off, own, draft({ enabled: true, formUrl: FORM })),
-      { ratingPageEnabled: true, googleFormUrl: FORM },
+      ratingPagePatch(entry, off, own, draft({ enabled: true })),
+      { ratingPageEnabled: true },
     );
   });
 
@@ -135,7 +126,7 @@ describe("saving the rating page", () => {
     const current = { header: "Valora {feedback_link}", body: PAGE_BODY };
 
     assert.deepEqual(
-      ratingPagePatch(entry, on, current, draft({ enabled: false, formUrl: FORM })),
+      ratingPagePatch(entry, on, current, draft({ enabled: false })),
       {
         ratingPageEnabled: false,
         automations: {
@@ -150,7 +141,6 @@ describe("saving the rating page", () => {
       ratingPagePatch(entry, on, { ...entry.defaults, body: PAGE_BODY }, draft({
         enabled: true,
         everyVisits: "5",
-        formUrl: FORM,
       })),
       { ratingEveryVisits: 5 },
     );
@@ -160,7 +150,6 @@ describe("saving the rating page", () => {
     assert.equal(
       ratingPagePatch(entry, on, { ...entry.defaults, body: PAGE_BODY }, draft({
         enabled: true,
-        formUrl: FORM,
       })),
       null,
     );
@@ -169,7 +158,7 @@ describe("saving the rating page", () => {
 
   it("leaves the hidden fields as saved while the page stays off", () => {
     assert.equal(
-      ratingPagePatch(entry, { ...off, googleFormUrl: FORM }, entry.defaults, draft({ everyVisits: "7" })),
+      ratingPagePatch(entry, off, entry.defaults, draft({ everyVisits: "7" })),
       null,
     );
   });

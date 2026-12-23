@@ -64,6 +64,8 @@ const AUTO_VALUE_NOTE: Partial<Record<AutomationEvent, string>> = {
     "El premio lo elige el sistema para cada cliente: el que ganará con su próximo referido, según su programa.",
   BIRTHDAY:
     "El regalo lo elige el sistema: el regalo de cumpleaños que tu programa asigna al nivel de cada cliente.",
+  REWARD_EXPIRING:
+    "El premio y su fecha los pone el sistema para cada cliente: el premio sin canjear que caduca antes.",
 };
 
 /** The one-line timing summary shown on the collapsed card. */
@@ -71,6 +73,7 @@ const TIMING_SUMMARY: Record<TimingKey, (value: number) => string> = {
   inactiveDays: (value) => `Tras ${value} días sin usar el bono`,
   minVisits: (value) => `Desde la visita nº ${value}`,
   activeDays: (value) => `Clientes activos en los últimos ${value} días`,
+  daysBefore: (value) => `${value} ${value === 1 ? "día" : "días"} antes de que caduque el premio`,
 };
 
 /** Each declared threshold: the clinic's value, or the catalog default. */

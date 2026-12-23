@@ -13,6 +13,9 @@ export const VARIABLE_LABELS: Record<string, string> = {
   birthday_gift: "Regalo",
   new_tier: "Nuevo nivel",
   benefits_summary: "Ventajas",
+  reward_name: "Premio",
+  expiry_date: "Fecha de caducidad",
+  days_left: "Días que quedan",
 };
 
 const PLACEHOLDER = /\{([a-z_]+)\}/g;
@@ -48,6 +51,9 @@ export const sampleValues = (
   birthday_gift: "un tratamiento de cortesía",
   new_tier: "Oro",
   benefits_summary: "descuento en cosmética y prioridad en citas",
+  reward_name: "Limpieza facial",
+  expiry_date: "15 de enero",
+  days_left: "7",
 });
 
 export const renderPreview = (
