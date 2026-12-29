@@ -72,6 +72,19 @@ describe("fetchMetricsMembers", () => {
     assert.equal(result.realCount, METRICS_PAGE_SIZE + 1);
   });
 
+  it("counts a member once when a page repeats an id from an earlier page", async () => {
+    const full = Array.from({ length: METRICS_PAGE_SIZE }, (_, i) => member(`m${i}`));
+    const result = await fetchMetricsMembers("c", async (path) => {
+      const offset = new URL(path, "http://x").searchParams.get("offset");
+
+      // The list shifted between pages: the second page starts with a member already read.
+      return offset === "0" ? page(full, 201) : page([member("m199"), member("last")], 201);
+    });
+
+    assert.equal(result.members.length, METRICS_PAGE_SIZE + 1);
+    assert.deepEqual(result.members.slice(-2).map((m) => m.id), ["m199", "last"]);
+  });
+
   it("drops a test member a backend returned anyway", async () => {
     const result = await fetchMetricsMembers("c", async () => page([member("a"), member("t", true)], 1));
 

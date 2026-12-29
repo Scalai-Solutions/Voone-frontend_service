@@ -45,7 +45,8 @@ const readCount = (response: Response): number | null => {
 };
 
 export async function fetchMetricsMembers(clinicSlug: string, get: Get): Promise<MetricsMembers> {
-  const members: Member[] = [];
+  // By id: the list can shift between pages (a sign-up mid-read), and a repeat must count once.
+  const members = new Map<string, Member>();
   let realCount: number | null = null;
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -70,11 +71,11 @@ export async function fetchMetricsMembers(clinicSlug: string, get: Get): Promise
     const rows = (await response.json()) as Member[];
 
     realCount = readCount(response) ?? realCount;
-    members.push(...rows);
+    for (const row of rows) members.set(row.id, row);
 
     if (rows.length < METRICS_PAGE_SIZE) break;
   }
 
   // The backend already answered real members only; a test member would still be dropped here.
-  return { members: members.filter((member) => member.isTest !== true), realCount };
+  return { members: [...members.values()].filter((member) => member.isTest !== true), realCount };
 }
