@@ -3,6 +3,8 @@
  * here: whether a clinic may operate is decided by the backend's single rule, and this reads its answer.
  */
 
+import type { PaymentRow, PriceView } from "./billing-prices.ts";
+
 export type BillingStatus = "NONE" | "ACTIVE" | "PAST_DUE" | "CANCELED";
 export type BillingInterval = "MONTH" | "YEAR";
 
@@ -21,6 +23,9 @@ export interface BillingStatusView {
   billingStartsAt: string | null;
   allowed: boolean;
   banner: BillingBanner;
+  /** Plan prices and collected payments: only on the admin's clinic billing view, and only when billing is on. */
+  prices?: PriceView;
+  payments?: PaymentRow[];
 }
 
 export interface BannerCopy {

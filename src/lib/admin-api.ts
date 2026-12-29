@@ -81,6 +81,13 @@ export interface PlatformMetrics {
     fiveStarGoogleClicks: number;
     comments: number;
   };
+  /** What Stripe collected from clinics (sandbox clinics left out), amounts in cents including IVA. */
+  revenue: {
+    collectedThisMonthCents: number;
+    collectedTotalCents: number;
+    payingClinics: number;
+    pastDueClinics: number;
+  };
   clinicsBreakdown: Array<{
     id: string;
     name: string;
@@ -90,6 +97,8 @@ export interface PlatformMetrics {
     referrals: number;
     communicationsSent: number;
     fiveStarGoogleClicks: number;
+    lastPaymentAt: string | null;
+    collectedTotalCents: number;
   }>;
 }
 

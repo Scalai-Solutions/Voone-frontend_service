@@ -340,6 +340,11 @@ export interface Clinic {
   members: number;
   templates: number;
   status: "active" | "setup";
+  /**
+   * The clinic's latest collected payment (amountCents includes IVA), on the admin's clinic list
+   * and detail. Null when it has paid nothing; absent on write responses, so treat missing like null.
+   */
+  lastPayment?: { paidAt: string; amountCents: number; currency: string } | null;
   users: ClinicUser[];
   onboardingCredentials?: {
     email: string;
