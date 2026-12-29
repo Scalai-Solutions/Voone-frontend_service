@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
+import { getBillingInvitePrices } from "@/lib/api-client";
 import { PLAN_PRICES, type BillingInterval } from "@/lib/billing";
+import { withVatCents } from "@/lib/billing-prices";
+import { formatCents } from "@/lib/money";
 
 /**
  * Where a clinic lands from a payment link a Voone admin sent it. The link is the only credential,
@@ -25,10 +28,30 @@ const OPTIONS: Array<{ interval: BillingInterval; param: "month" | "year"; title
   { interval: "YEAR", param: "year", title: "Anual", note: "Dos meses gratis" },
 ];
 
+/**
+ * The amounts to show for this link: the clinic's own price when it has one, else the standard
+ * PLAN_PRICES text. Asked once per render and any failure is swallowed: the link's rate limit is
+ * shared with the checkout, and Stripe, not this page, decides what is charged.
+ */
+async function pricesFor(token: string): Promise<Record<BillingInterval, { base: string; withVat: string; per: string }>> {
+  const fetched = await getBillingInvitePrices(token).catch(() => null);
+
+  const pick = (interval: BillingInterval) => {
+    const cents = fetched?.[interval];
+
+    return typeof cents === "number" && Number.isFinite(cents) && cents > 0
+      ? { base: formatCents(cents), withVat: formatCents(withVatCents(cents)), per: PLAN_PRICES[interval].per }
+      : PLAN_PRICES[interval];
+  };
+
+  return { MONTH: pick("MONTH"), YEAR: pick("YEAR") };
+}
+
 export default async function PaymentPage({ params, searchParams }: PageProps<"/pago/[token]">) {
   const { token } = await params;
   const { aviso } = (await searchParams) as { aviso?: string };
   const notice = aviso ? NOTICES[aviso] : undefined;
+  const prices = await pricesFor(token);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-8 px-5 py-12">
@@ -48,7 +71,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
 
       <div className="grid gap-4 sm:grid-cols-2">
         {OPTIONS.map(({ interval, param, title, note }) => {
-          const price = PLAN_PRICES[interval];
+          const price = prices[interval];
 
           return (
             <section key={interval} className="flex flex-col gap-4 rounded-[26px] border border-[#ded2cb] bg-white/80 p-6">

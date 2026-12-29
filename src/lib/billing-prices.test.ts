@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { centsToEuroInput, euroInputToCents, formatPaymentDate, withVatCents } from "./billing-prices.ts";
+import {
+  buildPricePatch,
+  centsToEuroInput,
+  euroInputToCents,
+  formatPaymentDate,
+  parsePricePatch,
+  withVatCents,
+} from "./billing-prices.ts";
 
 describe("withVatCents", () => {
   it("adds 21% IVA to the monthly and yearly base prices", () => {
@@ -67,5 +74,61 @@ describe("formatPaymentDate", () => {
 
   it("shows the day, a short month and the year", () => {
     assert.match(formatPaymentDate("2026-07-15T10:00:00Z"), /^15 jul\.? 2026$/);
+  });
+});
+
+describe("buildPricePatch", () => {
+  const saved = { MONTH: "", YEAR: "1000,00" };
+
+  it("omits an untouched field and sends cents for a changed one", () => {
+    assert.deepEqual(buildPricePatch({ MONTH: "99,5", YEAR: "1000,00" }, saved), { ok: true, body: { monthlyCents: 9950 } });
+  });
+
+  it("sends null for an emptied field", () => {
+    assert.deepEqual(buildPricePatch({ MONTH: "", YEAR: " " }, saved), { ok: true, body: { yearlyCents: null } });
+  });
+
+  it("sends both when both changed", () => {
+    assert.deepEqual(buildPricePatch({ MONTH: "50", YEAR: "500.00" }, saved), {
+      ok: true,
+      body: { monthlyCents: 5000, yearlyCents: 50000 },
+    });
+  });
+
+  it("refuses text that is not an amount, zero, or out of range", () => {
+    for (const bad of ["abc", "0", "1,234", "-5", "0,50", "10000,01"]) {
+      assert.equal(buildPricePatch({ MONTH: bad, YEAR: "1000,00" }, saved).ok, false, bad);
+    }
+  });
+
+  it("says so when nothing changed", () => {
+    assert.deepEqual(buildPricePatch({ MONTH: "", YEAR: "1000,00" }, saved), { ok: false, message: "No hay cambios que guardar." });
+  });
+});
+
+describe("parsePricePatch", () => {
+  it("accepts integer cents and null, and copies only the two keys", () => {
+    assert.deepEqual(parsePricePatch({ monthlyCents: 12900, yearlyCents: null }), {
+      ok: true,
+      value: { monthlyCents: 12900, yearlyCents: null },
+    });
+    assert.deepEqual(parsePricePatch({ yearlyCents: 100 }), { ok: true, value: { yearlyCents: 100 } });
+  });
+
+  it("refuses extra keys, empty bodies, non-integers, out of range and non-objects", () => {
+    for (const bad of [
+      {},
+      { monthlyCents: 12900, other: 1 },
+      { monthlyCents: 129.5 },
+      { monthlyCents: "12900" },
+      { monthlyCents: 99 },
+      { yearlyCents: 1_000_001 },
+      { monthlyCents: undefined },
+      null,
+      [],
+      "x",
+    ]) {
+      assert.equal(parsePricePatch(bad).ok, false, JSON.stringify(bad));
+    }
   });
 });

@@ -1680,6 +1680,20 @@ export async function getBillingCheckoutUrl(
   );
 }
 
+/**
+ * The base prices (cents, before IVA) a payment link's clinic will be charged, per interval; null
+ * for one the backend could not tell. Shares the link's rate limit with the checkout, so the
+ * payment page asks once per render and never retries. Unknown, expired or used link: 404.
+ */
+export async function getBillingInvitePrices(
+  token: string,
+): Promise<{ MONTH: number | null; YEAR: number | null }> {
+  return apiFetch<{ MONTH: number | null; YEAR: number | null }>(
+    `/v1/billing/invites/${encodeURIComponent(token)}/prices`,
+    { cache: "no-store" },
+  );
+}
+
 // --- Public rating page (/opina/<token>) ----------------------------------------------------
 //
 // The review request's link. No login: the token in the link is the key, and it opens one

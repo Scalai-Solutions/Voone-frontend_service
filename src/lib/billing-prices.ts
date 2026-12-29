@@ -59,3 +59,94 @@ const PAYMENT_DATE = new Intl.DateTimeFormat("es-ES", {
 
 /** "1 ene 2027", read in Madrid: a payment at 23:30 UTC on 31 December is a 1 January payment. */
 export const formatPaymentDate = (iso: string): string => PAYMENT_DATE.format(new Date(iso));
+
+/** The two interval fields of a price change; a key that is absent is left as it is, null clears it. */
+export type PricePatch = { monthlyCents?: number | null; yearlyCents?: number | null };
+
+export type PriceInputs = Record<"MONTH" | "YEAR", string>;
+
+const PRICE_BOUNDS = { min: 100, max: 1_000_000 };
+
+const isPriceCents = (value: unknown): value is number =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= PRICE_BOUNDS.min &&
+  value <= PRICE_BOUNDS.max;
+
+/**
+ * Validates a browser's price change before the proxy forwards it: only monthlyCents / yearlyCents,
+ * each a whole number of cents in the backend's range or null, and at least one of them. Returns a
+ * fresh object so nothing the browser sent but these two keys reaches the backend.
+ */
+export const parsePricePatch = (
+  raw: unknown,
+): { ok: true; value: PricePatch } | { ok: false; message: string } => {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return { ok: false, message: "Envía un objeto con monthlyCents y/o yearlyCents." };
+  }
+
+  const record = raw as Record<string, unknown>;
+  const extra = Object.keys(record).find((key) => key !== "monthlyCents" && key !== "yearlyCents");
+
+  if (extra) return { ok: false, message: `Campo no permitido: ${extra}.` };
+
+  const value: PricePatch = {};
+
+  for (const key of ["monthlyCents", "yearlyCents"] as const) {
+    if (!(key in record)) continue;
+
+    const entry = record[key];
+
+    if (entry !== null && !isPriceCents(entry)) {
+      return { ok: false, message: `${key} debe ser un importe entero en céntimos (1,00 a 10.000,00 €) o null.` };
+    }
+
+    value[key] = entry as number | null;
+  }
+
+  return "monthlyCents" in value || "yearlyCents" in value
+    ? { ok: true, value }
+    : { ok: false, message: "Indica al menos un precio." };
+};
+
+/**
+ * The PATCH body for what the admin typed. `saved` is the text each field showed when it was last
+ * loaded or saved: a field still equal to it is untouched (key omitted), an emptied one clears the
+ * price (null), anything else must be a plain euro amount.
+ */
+export const buildPricePatch = (
+  typed: PriceInputs,
+  saved: PriceInputs,
+): { ok: true; body: PricePatch } | { ok: false; message: string } => {
+  const body: PricePatch = {};
+  const fields = [
+    ["MONTH", "monthlyCents", "mensual"],
+    ["YEAR", "yearlyCents", "anual"],
+  ] as const;
+
+  for (const [interval, key, label] of fields) {
+    const text = typed[interval].trim();
+
+    if (text === saved[interval].trim()) continue;
+
+    if (text === "") {
+      body[key] = null;
+      continue;
+    }
+
+    const cents = euroInputToCents(text);
+
+    if (cents === null || !isPriceCents(cents)) {
+      return {
+        ok: false,
+        message: `El precio ${label} no es válido: escribe un importe entre 1,00 y 10.000,00 €, con coma o punto para los céntimos.`,
+      };
+    }
+
+    body[key] = cents;
+  }
+
+  return "monthlyCents" in body || "yearlyCents" in body
+    ? { ok: true, body }
+    : { ok: false, message: "No hay cambios que guardar." };
+};
