@@ -55,4 +55,20 @@ describe("test member wiring", () => {
       assert.ok(list.includes(`"${name}"`), `${name} is not forwarded`);
     }
   });
+
+  it("the members screen always shows the Todos / Reales / Test switch", () => {
+    const table = read("src/components/dashboard/members-table.tsx");
+
+    assert.doesNotMatch(table, /showKinds/);
+    assert.match(table, /MEMBER_KINDS\.map\(/);
+  });
+
+  it("the send screen targets the test-only audience through a segment send, and only the all-members audience personalises by name", () => {
+    const page = read("src/components/dashboard/communications-page-client.tsx");
+
+    assert.match(page, /segmentCriteriaFor\(\s*audience,\s*savedAudiences,\s*testMemberCount/);
+    assert.match(page, /sendSegmentNotification\(\s*clinic\.id,\s*\{ \.\.\.input, segment: criteria \}/);
+    assert.match(page, /audience === allMembersAudience && usesName\(title, body\)/);
+    assert.match(page, /Ese segmento ya no existe/);
+  });
 });

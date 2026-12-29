@@ -85,6 +85,22 @@ export function usePagedMembers(filters: {
 }
 
 /**
+ * How many test members the clinic has (the X-Test-Count of a one-row `kind=test` page), or null
+ * until known. Lives under the members key, so adding or deleting a member refreshes it.
+ */
+export function useTestMemberCount(options: { enabled?: boolean } = {}) {
+  const scope = useStaffScope();
+
+  return useQuery({
+    queryKey: scopedKey([...queryKeys.members(), "test-count"], scope),
+    queryFn: () => getMembersPage({ kind: "test", limit: 1, offset: 0 }, scope.apiBase),
+    select: (page) => page.testCount,
+    enabled: options.enabled ?? true,
+    staleTime: 0,
+  });
+}
+
+/**
  * The tiers of the members the screen shows (`kind`, Todos when not given), with a count each,
  * for the tier filter. The clinic's member total is not their sum: it is the real count the list
  * answers in X-Real-Count.
