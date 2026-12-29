@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { scopedKey, useStaffScope } from "@/features/members/staff-scope";
 import {
@@ -6,6 +6,7 @@ import {
   getMembersPage,
   getMemberTiers,
   type Member,
+  type MemberKind,
   type MemberListParams,
 } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
@@ -15,6 +16,23 @@ export const MEMBERS_PAGE_SIZE = 10;
 
 /** The backend's largest page, used when every matching member is needed (CSV export). */
 const EXPORT_BATCH = 200;
+
+/**
+ * Everything on screen that is derived from the members, refreshed after one is added or deleted:
+ * the lists, the admin's list, saved audiences (their counts), bono plans, the template refresh
+ * status and the programme recalibration figures. Test members count in none of the last four,
+ * but the screens hold them by key, so a change of members refetches them rather than guessing.
+ */
+export function invalidateMemberFigures(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.members() });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.adminMembers() });
+  void queryClient.invalidateQueries({ queryKey: ["audiences"] });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.bonoPlans() });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.templateRefreshStatus() });
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => queryKey[0] === "onboarding" && queryKey[2] === "recalibration",
+  });
+}
 
 export function useMembers(options?: { initialData?: Member[] }) {
   return useQuery({
@@ -28,21 +46,32 @@ export function useMembers(options?: { initialData?: Member[] }) {
 }
 
 /**
- * One numbered page of the members screen (1-based), with the total matching the same search
- * and tier, so the screen can say how many pages there are.
+ * One numbered page of the members screen (1-based), with the total matching the same search,
+ * tier and kind (Todos, Reales, Test; Todos when not given), so the screen can say how many pages
+ * there are. `kind` is part of the cache key and goes to the backend as a parameter.
  */
-export function usePagedMembers(filters: { search: string; tier?: string; page: number }) {
+export function usePagedMembers(filters: {
+  search: string;
+  tier?: string;
+  page: number;
+  kind?: MemberKind;
+}) {
   const query = filters.search.trim();
   const tier = filters.tier || undefined;
+  const kind = filters.kind ?? "all";
   const scope = useStaffScope();
 
   return useQuery({
-    queryKey: scopedKey([...queryKeys.members(), "page", query, tier ?? "", filters.page], scope),
+    queryKey: scopedKey(
+      [...queryKeys.members(), "page", query, tier ?? "", filters.page, kind],
+      scope,
+    ),
     queryFn: () =>
       getMembersPage(
         {
           q: query || undefined,
           tier,
+          kind,
           limit: MEMBERS_PAGE_SIZE,
           offset: (filters.page - 1) * MEMBERS_PAGE_SIZE,
         },
@@ -54,20 +83,24 @@ export function usePagedMembers(filters: { search: string; tier?: string; page: 
   });
 }
 
-/** The clinic's tiers with a member count each; their sum is the clinic's member total. */
-export function useMemberTiers() {
+/**
+ * The tiers of the members the screen shows (`kind`, Todos when not given), with a count each,
+ * for the tier filter. The clinic's member total is not their sum: it is the real count the list
+ * answers in X-Real-Count.
+ */
+export function useMemberTiers(kind: MemberKind = "all") {
   const scope = useStaffScope();
 
   return useQuery({
-    queryKey: scopedKey([...queryKeys.members(), "tiers"], scope),
-    queryFn: () => getMemberTiers(scope.apiBase),
+    queryKey: scopedKey([...queryKeys.members(), "tiers", kind], scope),
+    queryFn: () => getMemberTiers(scope.apiBase, kind),
     staleTime: 0,
   });
 }
 
-/** Every member matching the search and tier, page by page, for an export. */
+/** Every member matching the search, tier and kind, page by page, for an export. */
 export async function fetchAllMembers(
-  filters: Pick<MemberListParams, "q" | "tier">,
+  filters: Pick<MemberListParams, "q" | "tier" | "kind">,
   apiBase?: string,
 ): Promise<Member[]> {
   const all: Member[] = [];

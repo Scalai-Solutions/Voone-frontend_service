@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/shared/page-kit";
 import { getClinicClubUrl, getClinicSignupUrl } from "@/lib/app-url";
 import { PERMISSIONS, getCurrentSession, hasPermission } from "@/lib/auth";
 import { getCurrentStaffClinic } from "@/lib/current-clinic";
+import { canAddTestMember } from "@/lib/member-kind";
 import { SANDBOX_UNAVAILABLE_TEXT, sandboxUi } from "@/lib/sandbox-ui";
 
 export default async function NewMemberPage() {
@@ -22,8 +23,6 @@ export default async function NewMemberPage() {
 
   // Test mode has no public sign-up or club page: members are made with "Crear miembro de prueba".
   if (sandboxUi(session, null).hidePublicLinks) {
-    const twin = await getCurrentStaffClinic();
-
     return (
       <div className="space-y-6">
         <PageHeader eyebrow="Miembros" title="Alta de miembros" description="En modo prueba no hay enlace ni QR de alta pública: crea miembros de prueba desde aquí." />
@@ -31,7 +30,7 @@ export default async function NewMemberPage() {
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#b7874a]">Alta por QR</p>
           <p className="mt-2 text-sm text-[#806d63]">{SANDBOX_UNAVAILABLE_TEXT}</p>
         </section>
-        <TestMemberCreator nextNumber={twin.members + 1} />
+        {canAddTestMember(session.role) ? <TestMemberCreator /> : null}
       </div>
     );
   }

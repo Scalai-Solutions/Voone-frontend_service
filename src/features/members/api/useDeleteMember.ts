@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { invalidateMemberFigures } from "@/features/members/api/useMembers";
 import { useStaffScope } from "@/features/members/staff-scope";
 import { deleteMember } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
@@ -12,7 +13,7 @@ export function useDeleteMember() {
     mutationFn: (memberId: string) => deleteMember(memberId, apiBase),
     onSuccess: (_result, memberId) => {
       queryClient.removeQueries({ queryKey: queryKeys.member(memberId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.members() });
+      invalidateMemberFigures(queryClient);
     },
   });
 }

@@ -3,55 +3,62 @@
 import * as React from "react";
 import { Check, Download, LifeBuoy, Loader2, Save } from "lucide-react";
 
-import { useMembers } from "@/features/members/api/useMembers";
+import { fetchAllMembers } from "@/features/members/api/useMembers";
 import {
   ApiError,
   getNotificationSettings,
   patchNotificationSettings,
   type NotificationSettings,
 } from "@/lib/api-client";
+import { membersCsv } from "@/lib/member-kind";
 
 const messageOf = (error: unknown, fallback: string) =>
   error instanceof ApiError && error.detail ? error.detail : fallback;
 
+/**
+ * "Descargar CSV de miembros": every member of the clinic, test members included and marked in the
+ * Test column, fetched page by page when clicked (the list is not capped). The header and rows are
+ * the members screen's own export (`membersCsv`), so the two files cannot drift apart.
+ */
 export function MembersCsvExport() {
-  const members = useMembers();
+  const [state, setState] = React.useState<"idle" | "loading" | "error">("idle");
 
-  function downloadCsv() {
-    const data = members.data ?? [];
-    const headers = ["Nombre", "Código", "Identificación", "Email", "Nivel", "Puntos", "Dinero gastado", "Última visita"];
-    const escape = (value: string | number | null | undefined) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const rows = data.map((member) => [
-      member.name,
-      member.code ?? "",
-      member.identity,
-      member.email ?? "",
-      member.tier,
-      member.points,
-      member.moneySpent,
-      member.lastVisitedAt ?? "",
-    ]);
-    const csv = [headers, ...rows].map((row) => row.map(escape).join(",")).join("\n");
-    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+  async function downloadCsv() {
+    setState("loading");
 
-    link.href = url;
-    link.download = "members.csv";
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      const csv = membersCsv(await fetchAllMembers({ kind: "all" }));
+      const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "members.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+      setState("idle");
+    } catch {
+      setState("error");
+    }
   }
 
   return (
-    <button
-      type="button"
-      onClick={downloadCsv}
-      disabled={members.isLoading || members.isError}
-      className="mt-4 inline-flex items-center rounded-full border border-[#cdb9aa] px-4 py-2 text-sm font-semibold text-[#754b36] disabled:cursor-not-allowed disabled:opacity-60"
-    >
-      <Download className="mr-2 h-4 w-4" />
-      {members.isLoading ? "Cargando miembros..." : "Descargar CSV de miembros"}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => void downloadCsv()}
+        disabled={state === "loading"}
+        className="mt-4 inline-flex items-center rounded-full border border-[#cdb9aa] px-4 py-2 text-sm font-semibold text-[#754b36] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Download className="mr-2 h-4 w-4" />
+        {state === "loading" ? "Preparando CSV..." : "Descargar CSV de miembros"}
+      </button>
+      {state === "error" ? (
+        <p role="alert" className="mt-2 text-sm font-semibold text-[#b94135]">
+          No se pudo exportar la lista. Inténtalo de nuevo.
+        </p>
+      ) : null}
+    </>
   );
 }
 

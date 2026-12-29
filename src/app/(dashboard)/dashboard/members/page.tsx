@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { MembersTable } from "@/components/dashboard/members-table";
+import { canAddTestMember } from "@/lib/member-kind";
 import { sandboxUi } from "@/lib/sandbox-ui";
 import { PERMISSIONS, getCurrentSession, hasPermission } from "@/lib/auth";
 
@@ -17,7 +18,7 @@ export default async function MembersPage() {
 
   return (
     <div>
-      <MembersTable testMode={sandboxUi(session, null).showBanner} />
+      <MembersTable testMode={sandboxUi(session, null).showBanner} canAddTestMember={canAddTestMember(session.role)} />
     </div>
   );
 }

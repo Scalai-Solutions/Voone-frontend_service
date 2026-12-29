@@ -1173,9 +1173,16 @@ export async function getMembersPage(
 
 export type MemberTierCount = { tier: string; count: number };
 
-/** Every tier the clinic's members are shown under, with how many hold each. */
-export function getMemberTiers(apiBase?: string) {
-  return staffProxyFetch<MemberTierCount[]>("/members/tiers", { method: "GET" }, apiBase);
+/**
+ * Every tier the clinic's members are shown under, with how many hold each. `kind` picks whose:
+ * the backend counts real members only when it is not sent, so the members screen always sends it.
+ */
+export function getMemberTiers(apiBase?: string, kind?: MemberKind) {
+  return staffProxyFetch<MemberTierCount[]>(
+    `/members/tiers${kind ? `?kind=${kind}` : ""}`,
+    { method: "GET" },
+    apiBase,
+  );
 }
 
 export function getAdminMembers() {

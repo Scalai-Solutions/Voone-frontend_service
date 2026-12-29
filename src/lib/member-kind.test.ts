@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import type { Member } from "./api-client.ts";
+import {
+  MEMBER_CSV_HEADERS,
+  canAddTestMember,
+  csvRow,
+  emptyStateFor,
+  kindLabel,
+  kindQuery,
+  kindTotal,
+  membersCsv,
+  referralNote,
+  testMemberErrorMessage,
+} from "./member-kind.ts";
+
+const member = (over: Partial<Member> = {}): Member => ({
+  id: "m1",
+  name: "Ana Pérez",
+  code: "C-001",
+  identity: "+34612345678",
+  email: "ana@example.com",
+  templateId: "t1",
+  templateName: "Club",
+  points: 120,
+  moneySpent: 85.5,
+  lastVisitedAt: "2026-12-01T10:00:00.000Z",
+  tier: "Plata",
+  walletStatus: { google: "not_added", apple: "added" },
+  history: [],
+  ...over,
+});
+
+describe("kindLabel", () => {
+  it("names each kind in Spanish", () => {
+    assert.equal(kindLabel("all"), "Todos");
+    assert.equal(kindLabel("real"), "Reales");
+    assert.equal(kindLabel("test"), "Test");
+  });
+});
+
+describe("kindTotal", () => {
+  it("adds up what the selected kind shows", () => {
+    assert.equal(kindTotal("all", { real: 5, test: 2 }), 7);
+    assert.equal(kindTotal("real", { real: 5, test: 2 }), 5);
+    assert.equal(kindTotal("test", { real: 5, test: 2 }), 2);
+  });
+
+  it("is unknown when the backend did not send the counts", () => {
+    assert.equal(kindTotal("all", { real: null, test: 2 }), null);
+    assert.equal(kindTotal("real", { real: null, test: null }), null);
+    assert.equal(kindTotal("test", { real: null, test: 3 }), 3);
+  });
+});
+
+describe("emptyStateFor", () => {
+  it("says there are no results, not that there are no members, when only test members exist and Reales is chosen", () => {
+    const state = emptyStateFor("real", { real: 0, test: 3 });
+
+    assert.equal(state.variant, "no-results");
+    assert.equal(state.title, "Sin resultados");
+    assert.match(state.message, /prueba/i);
+  });
+
+  it("says there are no members yet when the clinic has none at all", () => {
+    assert.equal(emptyStateFor("all", { real: 0, test: 0 }).title, "Aún no hay miembros");
+    assert.equal(emptyStateFor("real", { real: 0, test: 0 }).title, "Aún no hay miembros");
+    assert.equal(emptyStateFor("all", { real: 0, test: 0 }).variant, "empty");
+  });
+
+  it("a search or tier with no match is always a plain no-results", () => {
+    const state = emptyStateFor("all", { real: 4, test: 1 }, true);
+
+    assert.equal(state.variant, "no-results");
+    assert.equal(state.title, "Sin resultados");
+  });
+
+  it("Test with no test members yet invites to add one", () => {
+    const state = emptyStateFor("test", { real: 4, test: 0 });
+
+    assert.equal(state.variant, "empty");
+    assert.equal(state.title, "Aún no hay miembros de prueba");
+  });
+
+  it("falls back to the plain empty state when the counts are unknown", () => {
+    assert.equal(emptyStateFor("all", { real: null, test: null }).title, "Aún no hay miembros");
+  });
+});
+
+describe("csvRow", () => {
+  it("ends with the Test column, Sí for a test member and No for a real one", () => {
+    const real = csvRow(member());
+    const test = csvRow(member({ isTest: true }));
+
+    assert.equal(MEMBER_CSV_HEADERS[MEMBER_CSV_HEADERS.length - 1], "Test");
+    assert.equal(real.length, MEMBER_CSV_HEADERS.length);
+    assert.equal(real[real.length - 1], "No");
+    assert.equal(test[test.length - 1], "Sí");
+  });
+
+  it("treats an older backend's missing flag as a real member", () => {
+    assert.equal(csvRow(member({ isTest: undefined })).at(-1), "No");
+  });
+
+  it("carries the member's columns in header order", () => {
+    assert.deepEqual(csvRow(member()), [
+      "Ana Pérez",
+      "C-001",
+      "+34612345678",
+      "ana@example.com",
+      "Plata",
+      120,
+      85.5,
+      "2026-12-01T10:00:00.000Z",
+      "No",
+    ]);
+    assert.deepEqual(MEMBER_CSV_HEADERS, [
+      "Nombre",
+      "Código",
+      "Identificación",
+      "Email",
+      "Nivel",
+      "Puntos",
+      "Dinero gastado",
+      "Última visita",
+      "Test",
+    ]);
+  });
+
+  it("leaves missing values blank", () => {
+    const row = csvRow(member({ code: null, email: undefined, lastVisitedAt: null }));
+
+    assert.equal(row[1], "");
+    assert.equal(row[3], "");
+    assert.equal(row[7], "");
+  });
+});
+
+describe("membersCsv", () => {
+  it("quotes every cell and doubles the quotes inside one, as the exports always did", () => {
+    const csv = membersCsv([member({ name: 'Ana "la Test" Pérez', isTest: true })]);
+    const [header, line] = csv.split("\n");
+
+    assert.equal(
+      header,
+      '"Nombre","Código","Identificación","Email","Nivel","Puntos","Dinero gastado","Última visita","Test"',
+    );
+    assert.equal(
+      line,
+      '"Ana ""la Test"" Pérez","C-001","+34612345678","ana@example.com","Plata","120","85.5","2026-12-01T10:00:00.000Z","Sí"',
+    );
+  });
+
+  it("is just the header for no members", () => {
+    assert.equal(membersCsv([]).split("\n").length, 1);
+  });
+});
+
+describe("kindQuery", () => {
+  it("keeps a known kind and nothing else of the query", () => {
+    assert.equal(kindQuery("?kind=real&q=ana&limit=9999"), "?kind=real");
+    assert.equal(kindQuery("kind=test"), "?kind=test");
+    assert.equal(kindQuery("?kind=all"), "?kind=all");
+  });
+
+  it("drops an unknown kind and an absent query", () => {
+    assert.equal(kindQuery("?kind=everything"), "");
+    assert.equal(kindQuery("?q=ana"), "");
+    assert.equal(kindQuery(""), "");
+  });
+});
+
+describe("canAddTestMember", () => {
+  it("is for owner and manager in their own clinic", () => {
+    assert.equal(canAddTestMember("owner"), true);
+    assert.equal(canAddTestMember("manager"), true);
+  });
+
+  it("is not for reception or Voone admins", () => {
+    assert.equal(canAddTestMember("staff"), false);
+    assert.equal(canAddTestMember("voone_admin"), false);
+  });
+
+  it("is hidden in the Voone admin view of a clinic", () => {
+    assert.equal(canAddTestMember("owner", "clinic-1"), false);
+  });
+});
+
+describe("testMemberErrorMessage", () => {
+  it("explains a contact that belongs to a real member", () => {
+    assert.match(
+      testMemberErrorMessage({ status: 409, code: "MEMBER_KIND_MISMATCH", detail: "x" }),
+      /miembro real/,
+    );
+  });
+
+  it("explains an ambiguous match", () => {
+    assert.match(
+      testMemberErrorMessage({ status: 409, code: "MEMBER_MATCH_AMBIGUOUS" }),
+      /teléfono y el email/,
+    );
+  });
+
+  it("explains reception cannot add test members", () => {
+    assert.match(testMemberErrorMessage({ status: 403, code: "FORBIDDEN" }), /propietari/);
+  });
+
+  it("shows the backend's own Spanish message for anything else, else a generic line", () => {
+    assert.equal(
+      testMemberErrorMessage({ status: 409, code: "TEST_MEMBER_CONTACT", detail: "Ese contacto es de prueba." }),
+      "Ese contacto es de prueba.",
+    );
+    assert.equal(
+      testMemberErrorMessage({ status: 500 }),
+      "No se ha podido crear el miembro de prueba. Inténtalo de nuevo.",
+    );
+  });
+});
+
+describe("referralNote", () => {
+  it("is silent when no code was typed", () => {
+    assert.equal(referralNote(undefined, false), null);
+  });
+
+  it("confirms a recorded referral", () => {
+    assert.equal(referralNote({ recorded: true }, true), "Código de referido aplicado.");
+  });
+
+  it("gives the reason when it was not applied", () => {
+    assert.equal(
+      referralNote({ recorded: false, reason: "El código no existe" }, true),
+      "Código de referido no aplicado: El código no existe",
+    );
+  });
+
+  it("still says it was not applied when the backend sent no reason or no result", () => {
+    assert.equal(referralNote({ recorded: false }, true), "Código de referido no aplicado.");
+    assert.equal(referralNote(undefined, true), "Código de referido no aplicado.");
+  });
+});

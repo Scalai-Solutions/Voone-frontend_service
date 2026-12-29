@@ -9,6 +9,7 @@ import { QrCode } from "@/components/shared/qr-code";
 import { GooglePreviewNote } from "@/components/dashboard/google-preview-note";
 import { ProgramVisitPanel } from "@/components/dashboard/program-visit-panel";
 import { WalletStatusBadges } from "@/components/shared/status-badges";
+import { TestBadge } from "@/components/shared/test-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -149,7 +150,9 @@ export function MemberDetail({ memberId }: { memberId: string }) {
   function deleteCurrentMember() {
     if (
       !window.confirm(
-        "¿Eliminar este miembro? Se borrará de la clínica y sus pases Wallet se revocarán cuando sea posible.",
+        member.data?.isTest
+          ? "¿Eliminar este miembro de prueba? Se borrará de la clínica y sus pases Wallet se revocarán cuando sea posible. No se puede deshacer; para corregir un miembro de prueba, bórralo y vuelve a añadirlo."
+          : "¿Eliminar este miembro? Se borrará de la clínica y sus pases Wallet se revocarán cuando sea posible. No se puede deshacer.",
       )
     ) {
       return;
@@ -172,7 +175,10 @@ export function MemberDetail({ memberId }: { memberId: string }) {
     <div className="grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
       <Card className="rounded-lg">
         <CardHeader>
-          <CardTitle>{member.data.name}</CardTitle>
+          <CardTitle>
+            {member.data.name}
+            {member.data.isTest ? <TestBadge className="ml-2" /> : null}
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
