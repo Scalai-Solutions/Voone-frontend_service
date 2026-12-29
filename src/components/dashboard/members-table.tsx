@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Filter, Pencil, Plus, Search, SlidersHorizontal, Users } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Download, Filter, FlaskConical, Pencil, Plus, Search, SlidersHorizontal, Users } from "lucide-react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { TestMemberCreator } from "@/components/dashboard/test-member-creator";
 import { EmptyState } from "@/components/shared/page-kit";
 import { LuxuryLoading } from "@/components/shared/luxury-loading";
+import { TestBadge } from "@/components/shared/test-badge";
 import { useCurrentClinic } from "@/features/clinics/api/useCurrentClinic";
 import { MEMBERS_PAGE_SIZE, fetchAllMembers, useMemberTiers, usePagedMembers } from "@/features/members/api/useMembers";
 import { useStaffScope } from "@/features/members/staff-scope";
@@ -18,8 +19,10 @@ import {
   getAudiences,
   type ClinicAudience,
   type Member,
+  type MemberKind,
   type NotificationSegmentInput,
 } from "@/lib/api-client";
+import { AUDIENCE_TEST_NOTE, MEMBER_KINDS, emptyStateFor, kindLabel, kindTotal, membersCsv } from "@/lib/member-kind";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { cn } from "@/lib/utils";
 import { formatEuros } from "@/lib/euros";
@@ -76,8 +79,18 @@ const MEMBER_TABS = ["personas", "audiencias"] as const;
  * `testMode`: the dashboard is in test mode ("Modo prueba"). There is no public sign-up there, so
  * "Añadir persona" (which leads to the QR page) gives way to "Crear miembro de prueba". The members
  * screens are also mounted by the admin portal, which never sets it.
+ *
+ * `canAddTestMember` offers "Añadir miembro de prueba" (owner and manager); it is never offered in
+ * the admin portal's view of a clinic, whatever the prop says.
  */
-export function MembersTable({ testMode = false }: { testMode?: boolean }) {
+export function MembersTable({
+  testMode = false,
+  canAddTestMember = false,
+}: {
+  testMode?: boolean;
+  /** The signed-in user is an owner or manager (reception cannot add test members; the route refuses). */
+  canAddTestMember?: boolean;
+}) {
   const scope = useStaffScope();
   const { membersHref } = scope;
   const [tab, setTab] = useUrlTab(MEMBER_TABS, "personas");
@@ -86,16 +99,23 @@ export function MembersTable({ testMode = false }: { testMode?: boolean }) {
   const [tierFilter, setTierFilter] = React.useState("all");
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [page, setPage] = React.useState(1);
+  const [kind, setKind] = React.useState<MemberKind>("all");
+  const [creatorOpen, setCreatorOpen] = React.useState(false);
   const [exporting, setExporting] = React.useState(false);
   const [exportError, setExportError] = React.useState(false);
   const tableTopRef = React.useRef<HTMLDivElement | null>(null);
   const tier = tierFilter === "all" ? undefined : tierFilter;
-  const members = usePagedMembers({ search: debouncedSearch, tier, page });
-  const tiers = useMemberTiers();
+  const members = usePagedMembers({ search: debouncedSearch, tier, page, kind });
+  const tiers = useMemberTiers(kind);
   const rows = members.data?.members ?? [];
   const matching = members.data?.total ?? null;
-  // Every tier's count added up is every member of the clinic, whatever the search.
-  const clinicTotal = tiers.data ? tiers.data.reduce((sum, row) => sum + row.count, 0) : null;
+  // The clinic's real and test members, whatever the search, tier or kind on screen.
+  const counts = { real: members.data?.realCount ?? null, test: members.data?.testCount ?? null };
+  // What the selected kind covers across the clinic (the "de N en total" of a filtered list).
+  const clinicTotal = kindTotal(kind, counts);
+  const showCreator = canAddTestMember && !scope.clinicId;
+  // The switch appears once there is a test member to switch to (and stays while one is chosen).
+  const showKinds = (counts.test ?? 0) > 0 || kind !== "all";
   const tierNames = React.useMemo(() => (tiers.data ?? []).map((row) => row.tier), [tiers.data]);
   const totalPages = matching === null ? null : Math.max(1, Math.ceil(matching / MEMBERS_PAGE_SIZE));
   const filtered = debouncedSearch.trim() !== "" || tier !== undefined;
@@ -119,6 +139,13 @@ export function MembersTable({ testMode = false }: { testMode?: boolean }) {
     setPage(totalPages);
   }
 
+  function chooseKind(next: MemberKind) {
+    setKind(next);
+    // The tier list belongs to the kind: a tier chosen under Test may not exist under Reales.
+    setTierFilter("all");
+    setPage(1);
+  }
+
   function chooseTier(next: string) {
     setTierFilter(next);
     setPage(1);
@@ -135,19 +162,9 @@ export function MembersTable({ testMode = false }: { testMode?: boolean }) {
 
     try {
       // Every matching member, not only the page on screen.
-      const all = await fetchAllMembers({ q: debouncedSearch.trim() || undefined, tier }, scope.apiBase);
-      const headers = ["Nombre", "Código", "Identificación", "Nivel", "Puntos", "Dinero gastado", "Última visita"];
-      const escape = (value: string | number | null | undefined) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-      const csvRows = all.map((member) => [
-        member.name,
-        member.code ?? "",
-        member.identity,
-        member.tier,
-        member.points,
-        member.moneySpent,
-        member.lastVisitedAt ?? "",
-      ]);
-      const csv = [headers, ...csvRows].map((row) => row.map(escape).join(",")).join("\n");
+      const all = await fetchAllMembers({ q: debouncedSearch.trim() || undefined, tier, kind }, scope.apiBase);
+      // The same header and rows as the Settings export, with the Test column.
+      const csv = membersCsv(all);
       const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -180,9 +197,20 @@ export function MembersTable({ testMode = false }: { testMode?: boolean }) {
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#b7874a]">CRM de fidelización</p>
           <h1 className="mt-2 font-serif text-5xl font-semibold tracking-[-0.03em]">Miembros</h1>
+          {counts.real !== null ? (
+            <p className="mt-2 text-sm text-[#806d63]">
+              <span className="font-semibold text-[#2e2421]">{formatCount(counts.real)}</span> {counts.real === 1 ? "miembro" : "miembros"}
+              {counts.test ? <> · <span className="font-semibold text-[#5b3fd1]">{formatCount(counts.test)}</span> de prueba</> : null}
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <MemberTotal total={clinicTotal} loading={tiers.isLoading} />
+          <MemberTotal total={counts.real} loading={members.isLoading} />
+          {showCreator ? (
+            <button type="button" aria-expanded={creatorOpen} onClick={() => setCreatorOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-[#d8cdf5] bg-[#f6f3ff] px-5 py-3 text-sm font-semibold text-[#5b3fd1] shadow-sm transition hover:bg-[#ede8fb]">
+              <FlaskConical size={17} /> Añadir miembro de prueba
+            </button>
+          ) : null}
           {testMode ? null : (
           <Link href={`${membersHref}/new`} className="inline-flex items-center gap-2 rounded-full bg-[#b8864b] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#9e6d3d]">
             <Plus size={17} /> Añadir persona
@@ -191,12 +219,7 @@ export function MembersTable({ testMode = false }: { testMode?: boolean }) {
         </div>
       </div>
 
-      {testMode ? (() => {
-        // The tiers' total, or the list's own total when nothing filters it (the tiers call failed).
-        const known = clinicTotal ?? (filtered ? null : matching);
-
-        return <TestMemberCreator nextNumber={known === null ? null : known + 1} />;
-      })() : null}
+      {showCreator && creatorOpen ? <TestMemberCreator /> : null}
 
       <div className="flex gap-2 border-b border-[#ded1c8]">
         <button onClick={() => setTab("personas")} className={cn("rounded-t-xl px-5 py-3 text-sm font-semibold", tab === "personas" ? "border-b-2 border-[#9e6740] text-[#75462f]" : "text-[#927e72]")}> 
@@ -229,6 +252,21 @@ export function MembersTable({ testMode = false }: { testMode?: boolean }) {
                 </div>
               ) : null}
             </div>
+            {showKinds ? (
+              <div role="group" aria-label="Tipo de miembro" className="flex overflow-hidden rounded-2xl border border-[#ded1c8] bg-[#fffdfb]">
+                {MEMBER_KINDS.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={kind === option}
+                    onClick={() => chooseKind(option)}
+                    className={cn("px-4 py-3 text-sm font-semibold transition", kind === option ? "bg-[#2d211e] text-[#fff9f4]" : "text-[#5c4840] hover:bg-[#f6eee8]")}
+                  >
+                    {kindLabel(option)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <button type="button" data-tour="members-export" onClick={() => void exportMembersCsv()} disabled={exporting || matching === 0} className="rounded-2xl bg-[#b8864b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#9e6d3d] disabled:cursor-not-allowed disabled:opacity-60"><Download size={16} className="mr-2 inline" />{exporting ? "Exportando..." : "Exportar"}</button>
           </div>
           {exportError ? <p className="-mt-3 text-sm font-semibold text-[#b94135]">No se pudo exportar la lista. Inténtalo de nuevo.</p> : null}
@@ -240,11 +278,23 @@ export function MembersTable({ testMode = false }: { testMode?: boolean }) {
             </p>
           ) : null}
 
-          {rows.length === 0 && !isSearching ? (
-            filtered
-              ? <EmptyState title="Sin resultados" message="No hay miembros que coincidan con la búsqueda actual." />
-              : <div data-tour="members-list" data-tour-empty=""><EmptyState title="Aún no hay miembros" message={testMode ? "Crea un miembro de prueba para empezar." : "Cuando alguien se dé de alta en tu club aparecerá aquí."} action={testMode ? undefined : { href: `${membersHref}/new`, label: "Añadir persona" }} /></div>
-          ) : null}
+          {rows.length === 0 && !isSearching ? (() => {
+            const empty = emptyStateFor(kind, counts, filtered);
+
+            if (empty.variant === "no-results") return <EmptyState title={empty.title} message={empty.message} />;
+            // Nobody of this kind yet: the test list points at the create button, the others at the sign-up.
+            if (kind === "test") return <EmptyState title={empty.title} message={empty.message} />;
+
+            return (
+              <div data-tour="members-list" data-tour-empty="">
+                <EmptyState
+                  title={empty.title}
+                  message={testMode ? "Crea un miembro de prueba para empezar." : empty.message}
+                  action={testMode ? undefined : { href: `${membersHref}/new`, label: "Añadir persona" }}
+                />
+              </div>
+            );
+          })() : null}
 
           {rows.length > 0 ? <div data-tour="members-list" className={cn("overflow-hidden rounded-3xl border border-[#e2d5cc] bg-white/80 transition-opacity", members.isPlaceholderData && members.isFetching ? "opacity-60" : "opacity-100")} aria-busy={members.isFetching}>
             <div className="overflow-x-auto">
@@ -351,6 +401,7 @@ function MemberRow({ member }: { member: Member }) {
     <tr className="border-t border-[#eadfd8]">
       <td className="px-5 py-4">
         <Link href={`${membersHref}/${member.id}`} className="font-semibold hover:text-[#9b633e]">{member.name}</Link>
+        {member.isTest ? <TestBadge className="ml-2" /> : null}
         {/* The number on the member's card. Falls back to the old line for members the
             backfill has not reached — a uuid, which is why the code exists. */}
         <p className="mt-1 text-xs text-[#927e72]">{member.code ?? (identityIsPhone ? member.id : member.identity)}</p>
@@ -548,6 +599,7 @@ function AudiencesTable({ tiers: clinicTiers }: { tiers: string[] }) {
           ))}
         </tbody>
       </table>
+      <p className="px-5 py-3 text-xs text-[#927e72]">{AUDIENCE_TEST_NOTE}</p>
       {audiencesQuery.isLoading ? <p className="px-5 py-4 text-sm text-[#927e72]">Cargando segmentos guardados...</p> : null}
       {audiencesQuery.isError ? <p className="px-5 py-4 text-sm font-semibold text-[#b94135]">No se pudieron cargar los segmentos. Revisa la conexión e inténtalo de nuevo.</p> : null}
       {!audiencesQuery.isLoading && !audiencesQuery.isError && visibleRows.length === 0 ? <p className="px-5 py-4 text-sm text-[#927e72]">{rows.length === 0 ? "No hay segmentos guardados para este centro." : "Ningún segmento coincide con la búsqueda actual."}</p> : null}

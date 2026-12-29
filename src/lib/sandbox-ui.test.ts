@@ -8,7 +8,6 @@ import {
   SANDBOX_STALE_TEXT,
   SANDBOX_UNAVAILABLE_TEXT,
   bannerText,
-  makeTestMember,
   parseSandboxStatus,
   sandboxErrorMessage,
   sandboxUi,
@@ -206,72 +205,5 @@ describe("sandboxErrorMessage", () => {
 describe("GOOGLE_PREVIEW_TEXT", () => {
   it("is the agreed note", () => {
     assert.equal(GOOGLE_PREVIEW_TEXT, "Vista previa de Google: en modo prueba solo se emite el pase de Apple por ahora.");
-  });
-});
-
-describe("makeTestMember", () => {
-  const SEED = 1_800_000_000_000_123;
-
-  it("is plausible and Spanish", () => {
-    const member = makeTestMember(17, SEED);
-
-    assert.equal(member.name, "Prueba Cliente 17");
-    assert.equal(member.email, `prueba+17-${SEED.toString(36)}@example.test`);
-    assert.match(member.phone, /^\+34[67]\d{8}$/);
-  });
-
-  it("is deterministic for the same n and seed", () => {
-    assert.deepEqual(makeTestMember(5, SEED), makeTestMember(5, SEED));
-  });
-
-  it("the same n with another seed is another member (email and phone), so a reused number never answers as an existing one", () => {
-    const a = makeTestMember(3, SEED);
-    const b = makeTestMember(3, SEED + 1);
-
-    assert.equal(a.name, b.name);
-    assert.notEqual(a.email, b.email);
-    assert.notEqual(a.phone, b.phone);
-  });
-
-  it("10000 consecutive seeds give 10000 different emails and phones, every phone a Spanish mobile", () => {
-    const emails = new Set<string>();
-    const phones = new Set<string>();
-
-    for (let i = 0; i < 10_000; i += 1) {
-      const member = makeTestMember(1, SEED + i);
-
-      assert.match(member.phone, /^\+34[67]\d{8}$/, `phone of seed +${i}`);
-      assert.match(member.email, /^prueba\+1-[0-9a-z]+@example\.test$/, `email of seed +${i}`);
-      emails.add(member.email);
-      phones.add(member.phone);
-    }
-
-    assert.equal(emails.size, 10_000);
-    assert.equal(phones.size, 10_000);
-  });
-
-  it("names stay unique and within the backend's limit for every n up to 10000", () => {
-    const names = new Set<string>();
-
-    for (let n = 1; n <= 10_000; n += 1) {
-      const member = makeTestMember(n, SEED);
-
-      assert.ok(member.name.length >= 2 && member.name.length <= 64, `name of ${n}`);
-      names.add(member.name);
-    }
-
-    assert.equal(names.size, 10_000);
-  });
-
-  it("refuses a number that is not a positive integer", () => {
-    for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      assert.throws(() => makeTestMember(bad, SEED), RangeError);
-    }
-  });
-
-  it("refuses a seed that is not a non-negative safe integer", () => {
-    for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 2]) {
-      assert.throws(() => makeTestMember(1, bad), RangeError);
-    }
   });
 });

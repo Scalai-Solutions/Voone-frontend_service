@@ -45,7 +45,7 @@ export default async function ClinicAnalyticsPage({ params }: PageProps<"/admin/
     throw error;
   });
 
-  const [signupUrl, clubUrl, overview, members, programs, openRequests] = await Promise.all([
+  const [signupUrl, clubUrl, overview, metricsMembers, programs, openRequests] = await Promise.all([
     getClinicSignupUrl(clinic.id),
     getClinicClubUrl(clinic.id),
     getAdminClinicOverview(clinic.id),
@@ -54,7 +54,7 @@ export default async function ClinicAnalyticsPage({ params }: PageProps<"/admin/
     getAdminClinicOpenRequests(clinic.id),
   ]);
 
-  const metrics = members ? buildMetrics(members) : null;
+  const metrics = metricsMembers ? buildMetrics(metricsMembers.members, { totalMembers: metricsMembers.realCount }) : null;
   const activeProgram = programs?.find((program) => program.status === "ACTIVO");
   const topClients = topClientRows(overview);
   const topClientsAvailable = Array.isArray(overview?.topClientsThisMonth);

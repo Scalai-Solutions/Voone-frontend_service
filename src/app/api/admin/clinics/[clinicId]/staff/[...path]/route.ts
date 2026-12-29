@@ -1,12 +1,15 @@
 import {
   adminApiFetch,
+  invalidRequest,
   readCappedText,
   rejectBadIds,
   resolveClinicSlug,
 } from "@/lib/admin-api-proxy";
-import { isForwardableClinicStaffPath } from "@/lib/admin-clinic-staff-paths";
+import { parseJson } from "@/lib/change-request-parsers";
+import { isForwardableClinicStaffPath, isMemberPatchPath } from "@/lib/admin-clinic-staff-paths";
 import { forwardResponse } from "@/lib/staff-api";
 import { requireAdminSession } from "@/lib/staff-guard";
+import { pickMemberPatch } from "@/lib/test-member-body";
 
 type Context = { params: Promise<{ clinicId: string; path: string[] }> };
 
@@ -41,6 +44,17 @@ const forward = async (request: Request, context: Context) => {
     if ("response" in read) return read.response;
 
     body = read.text || undefined;
+
+    // A member edit forwards only the edit form's fields. The test flag is set once, at creation,
+    // and no body from the browser may flip it (see pickMemberPatch).
+    if (isMemberPatchPath(path, request.method)) {
+      const parsed = parseJson(read.text);
+      const picked = parsed.ok ? pickMemberPatch(parsed.value) : null;
+
+      if (!picked) return invalidRequest("Invalid request body");
+
+      body = JSON.stringify(picked);
+    }
   }
 
   const search = new URL(request.url).search;

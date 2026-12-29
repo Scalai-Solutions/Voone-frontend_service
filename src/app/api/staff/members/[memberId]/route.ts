@@ -1,6 +1,7 @@
 import { PERMISSIONS } from "@/lib/auth-shared";
 import { forwardResponse, staffFetch } from "@/lib/staff-api";
 import { requirePermission } from "@/lib/staff-guard";
+import { pickMemberPatch } from "@/lib/test-member-body";
 
 /** One member with their full history; the clinic comes from the session. */
 export async function GET(
@@ -56,10 +57,21 @@ export async function PATCH(
     return guard.response;
   }
 
+  // Only the edit form's fields reach the backend; `isTest` and any other key is dropped (the
+  // flag is set once, at creation, and this edit must never flip it).
+  const picked = pickMemberPatch(await request.json().catch(() => null));
+
+  if (!picked) {
+    return Response.json(
+      { code: "BAD_REQUEST", message: "Invalid request body" },
+      { status: 400 },
+    );
+  }
+
   const { memberId } = await context.params;
   const response = await staffFetch(
     `/v1/clinics/${encodeURIComponent(guard.session.clinicSlug)}/members/${encodeURIComponent(memberId)}`,
-    { method: "PATCH", body: await request.text() },
+    { method: "PATCH", body: JSON.stringify(picked) },
   );
 
   return forwardResponse(response);

@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useCurrentClinic } from "@/features/clinics/api/useCurrentClinic";
 import { useStaffScope } from "@/features/members/staff-scope";
+import { AUDIENCE_TEST_NOTE } from "@/lib/member-kind";
 import { AutomationsPanel } from "@/features/notifications/components/automations-panel";
 import {
   adminSettingsApi,
@@ -560,6 +561,9 @@ export function CommunicationsPageClient({
                   onChange={setBody}
                 />
               </div>
+              <p className="mt-3 text-xs leading-5 text-[#806d63]">
+                {AUDIENCE_TEST_NOTE}
+              </p>
               {audience === allMembersAudience && usesName(title, body) ? (
                 <p className="mt-3 rounded-xl bg-[#fff8ec] p-3 text-xs leading-5 text-[#806d63]">
                   Como el mensaje lleva el nombre, se enviará a cada cliente por

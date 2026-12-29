@@ -131,38 +131,3 @@ export const sandboxErrorMessage = (_status?: number, code?: string, message?: s
 
   return GENERIC_ERROR;
 };
-
-export interface TestMember {
-  name: string;
-  email: string;
-  phone: string;
-}
-
-/**
- * A made-up member for test mode, from a number and a seed. Pure and deterministic: the same n and
- * seed give the same member. `n` names it ("Prueba Cliente n"); the seed makes the email and phone
- * unique per click, because the backend answers a sign-up whose email OR phone matches an existing
- * member as that member (a reused number, after a test member was deleted, looked like a success
- * that created nothing). Callers pass a fresh seed per click (time plus random digits).
- *
- * The phone is a Spanish mobile (+34, then 6 or 7, then eight digits) taken from the seed's last
- * 2e8 values, so consecutive seeds never repeat one, and the email uses the reserved `.test` domain,
- * so nothing can ever be delivered to it.
- */
-export const makeTestMember = (n: number, seed: number): TestMember => {
-  if (!Number.isInteger(n) || n < 1) {
-    throw new RangeError("makeTestMember needs a positive whole number");
-  }
-
-  if (!Number.isSafeInteger(seed) || seed < 0) {
-    throw new RangeError("makeTestMember needs a non-negative safe integer seed");
-  }
-
-  const digits = seed % 200_000_000;
-
-  return {
-    name: `Prueba Cliente ${n}`,
-    email: `prueba+${n}-${seed.toString(36)}@example.test`,
-    phone: `+34${digits % 2 === 0 ? 6 : 7}${String(Math.floor(digits / 2)).padStart(8, "0")}`,
-  };
-};

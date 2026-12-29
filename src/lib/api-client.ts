@@ -244,6 +244,11 @@ export interface Member {
   birthDate?: string | null;
   birthYear?: number | null;
   sex?: "mujer" | "hombre" | "otro" | "prefiero_no_decirlo" | null;
+  /**
+   * A test member: lives in the real clinic like any member but never counts in a figure.
+   * Absent on an older backend; treat absent like false.
+   */
+  isTest?: boolean;
   templateId: string;
   templateName: string;
   points: number;
@@ -287,6 +292,10 @@ export interface MemberPassWallet {
 export interface StaffMemberPassResult {
   member: Member;
   wallet: MemberPassWallet;
+  /** True when the member was created (201), false when an existing test member matched and was updated (200); set by the proxy. */
+  created?: boolean;
+  /** What happened to the referral code sent with a test member (absent when none was sent). */
+  referral?: { recorded: boolean; reason?: string };
 }
 
 export interface SendMemberPassEmailResult {
@@ -1102,13 +1111,23 @@ export function saveClinicGeoLocations(
   );
 }
 
-export type MemberListParams = { q?: string; tier?: string; limit?: number; offset?: number };
+/** Which members a list answers: everyone (the backend's default), real ones only, or test ones only. */
+export type MemberKind = "all" | "real" | "test";
+
+export type MemberListParams = {
+  q?: string;
+  tier?: string;
+  kind?: MemberKind;
+  limit?: number;
+  offset?: number;
+};
 
 const memberListPath = (params: MemberListParams) => {
   const query = new URLSearchParams();
 
   if (params.q) query.set("q", params.q);
   if (params.tier) query.set("tier", params.tier);
+  if (params.kind) query.set("kind", params.kind);
   if (params.limit !== undefined) query.set("limit", String(params.limit));
   if (params.offset !== undefined) query.set("offset", String(params.offset));
 
@@ -1121,30 +1140,52 @@ export function getMembers(params: MemberListParams = {}, apiBase?: string) {
 
 export type MemberPage = {
   members: Member[];
-  /** Members matching the search and tier across every page; null if the backend did not say. */
+  /** Members matching the search, tier and kind across every page; null if the backend did not say. */
   total: number | null;
+  /** The clinic's real members, clinic-wide (X-Real-Count; ignores q, tier and kind); null if unsent. */
+  realCount: number | null;
+  /** The clinic's test members, clinic-wide (X-Test-Count; ignores q, tier and kind); null if unsent. */
+  testCount: number | null;
 };
 
-/** One page of members with the total matching the same filters (the X-Total-Count header). */
+const countHeader = (response: Response, name: string): number | null => {
+  const header = response.headers.get(name);
+  const count = header === null ? Number.NaN : Number(header);
+
+  return Number.isInteger(count) && count >= 0 ? count : null;
+};
+
+/**
+ * One page of members with the total matching the filters (the X-Total-Count header) and the
+ * clinic's real and test member counts (X-Real-Count, X-Test-Count), which are clinic-wide and
+ * do not follow the search, tier or kind.
+ */
 export async function getMembersPage(
   params: MemberListParams,
   apiBase: string = STAFF_API_BASE,
 ): Promise<MemberPage> {
   const response = await proxyResponse(`${apiBase}${memberListPath(params)}`, { method: "GET" });
-  const header = response.headers.get("X-Total-Count");
-  const total = header === null ? Number.NaN : Number(header);
 
   return {
     members: (await response.json()) as Member[],
-    total: Number.isInteger(total) && total >= 0 ? total : null,
+    total: countHeader(response, "X-Total-Count"),
+    realCount: countHeader(response, "X-Real-Count"),
+    testCount: countHeader(response, "X-Test-Count"),
   };
 }
 
 export type MemberTierCount = { tier: string; count: number };
 
-/** Every tier the clinic's members are shown under, with how many hold each. */
-export function getMemberTiers(apiBase?: string) {
-  return staffProxyFetch<MemberTierCount[]>("/members/tiers", { method: "GET" }, apiBase);
+/**
+ * Every tier the clinic's members are shown under, with how many hold each. `kind` picks whose:
+ * the backend counts real members only when it is not sent, so the members screen always sends it.
+ */
+export function getMemberTiers(apiBase?: string, kind?: MemberKind) {
+  return staffProxyFetch<MemberTierCount[]>(
+    `/members/tiers${kind ? `?kind=${kind}` : ""}`,
+    { method: "GET" },
+    apiBase,
+  );
 }
 
 export function getAdminMembers() {
@@ -1756,21 +1797,26 @@ export function passClaimUrl(claimToken: string): string {
 }
 
 /**
- * Registers a member that staff entered at reception, rather than one who signed
- * themselves up.
+ * Registers a TEST member (owner or manager only: the route hard-sets `isTest` and answers 403
+ * to anyone else). Phone and email are the tester's own; birth date, sex and a referral code are
+ * optional.
  *
- * consentMarketing is forced to false and cannot be set by the caller: staff cannot consent
- * to marketing on a client's behalf, so the only honest value is "no". A client who wants it
- * opts in through the public form, which is the one place the choice is actually theirs.
+ * Consent is not an input: the backend creates a test member with consentMarketing true (the
+ * tester consents for themselves, so sends and automations can be tried on them), and the route
+ * strips any consent field the browser sends. A real client's consent only comes from the
+ * public form.
  */
 export async function addMemberAsStaff(input: {
   name: string;
+  phone: string;
   email: string;
-  phone?: string;
+  birthDate?: string;
+  sex?: NonNullable<Member["sex"]>;
+  referralCode?: string;
 }) {
   // No clinic argument: the route handler takes it from the session, so a signed-in member
-  // of one clinic cannot enrol someone into another. consentMarketing and consentSource are
-  // set there too, for the same reason — a caller must not describe its own provenance.
+  // of one clinic cannot enrol someone into another. consent and its source are set
+  // by the backend, never taken from the caller.
   return staffProxyFetch<StaffMemberPassResult>("/members", {
     method: "POST",
     body: JSON.stringify(input),

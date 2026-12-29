@@ -1,22 +1,18 @@
-import { z } from "zod";
-
 import { PERMISSIONS } from "@/lib/auth-shared";
 import { forwardResponse, staffFetch } from "@/lib/staff-api";
-import { requirePermission } from "@/lib/staff-guard";
+import { requireOwnerOrManagerSession, requirePermission } from "@/lib/staff-guard";
+import { testMemberBody, testMemberSchema } from "@/lib/test-member-body";
 
 /**
- * Staff member entry.
+ * Staff member entry: this route only creates TEST members.
  *
  * The clinic comes from the session, never the body — so a signed-in member of one clinic
- * cannot enrol someone into another by editing a payload. consentMarketing and
- * consentSource are set here rather than accepted: staff cannot consent to marketing on a
- * client's behalf, and a caller must not be able to describe its own provenance.
+ * cannot enrol someone into another by editing a payload. `isTest: true` is set here
+ * (`testMemberBody`) and never read from the body, and the schema strips every key it does not
+ * name. consentMarketing and consentSource are set by the backend rather than accepted: staff
+ * cannot consent to marketing on a client's behalf, and a caller must not be able to describe
+ * its own provenance.
  */
-const bodySchema = z.object({
-  name: z.string(),
-  email: z.string(),
-  phone: z.string().optional(),
-});
 
 const frontendOrigin = (request: Request): string => {
   const configured = process.env.NEXT_PUBLIC_APP_URL;
@@ -70,13 +66,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const guard = await requirePermission(PERMISSIONS.membersManage);
+  // Owner or manager only: adding a test member is not a reception task.
+  const guard = await requireOwnerOrManagerSession(request);
 
   if ("response" in guard) {
     return guard.response;
   }
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = testMemberSchema.safeParse(await request.json().catch(() => null));
 
   if (!parsed.success) {
     return Response.json(
@@ -85,17 +82,11 @@ export async function POST(request: Request) {
     );
   }
 
-  // Field-by-field rather than a spread: a key the client invents must not reach the
-  // backend just because it was in the payload.
   const response = await staffFetch(
     `/v1/clinics/${encodeURIComponent(guard.session.clinicSlug)}/members/pass`,
     {
       method: "POST",
-      body: JSON.stringify({
-        name: parsed.data.name,
-        email: parsed.data.email,
-        phone: parsed.data.phone || undefined,
-      }),
+      body: JSON.stringify(testMemberBody(parsed.data)),
     }
   );
 
@@ -105,5 +96,13 @@ export async function POST(request: Request) {
 
   const payload = await response.json();
 
-  return Response.json(withFrontendPassLink(payload, request));
+  // The backend answers 201 for a new member and 200 when an existing test member matched and
+  // was updated; the form words the two differently, so the status travels in the body.
+  const withLink = withFrontendPassLink(payload, request);
+
+  return Response.json(
+    typeof withLink === "object" && withLink !== null
+      ? { ...withLink, created: response.status === 201 }
+      : withLink,
+  );
 }

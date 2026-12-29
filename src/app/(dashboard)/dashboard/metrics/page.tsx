@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { BarChart3, Crown, Gift, PiggyBank, ReceiptText, Sparkles, Star, Trophy, UserPlus, UsersRound } from "lucide-react";
 
-import { ApiError, type Member } from "@/lib/api-client";
+import { ApiError } from "@/lib/api-client";
 import { fetchDashboardOverview } from "@/lib/dashboard-overview-server";
 import {
   formatMoneySpentTotal,
@@ -14,30 +14,24 @@ import { formatPoints } from "@/lib/points";
 import { PERMISSIONS, getCurrentSession, hasPermission } from "@/lib/auth";
 import { staffFetch } from "@/lib/staff-api";
 import { buildMetrics } from "@/lib/member-metrics";
+import { MetricsMembersError, fetchMetricsMembers, type MetricsMembers } from "@/lib/metrics-members";
 import { monthNameEs } from "@/lib/month-label";
 import { MetricCard, ProgressRow, RankingCard, TierTile } from "@/components/shared/metrics-kit";
 
-async function getMetricsMembers(session: NonNullable<Awaited<ReturnType<typeof getCurrentSession>>>): Promise<Member[]> {
-  const response = await staffFetch(
-    `/v1/clinics/${encodeURIComponent(session.clinicSlug)}/members`,
-    { method: "GET" },
-  );
+/**
+ * The clinic's real members for the breakdowns, and the real count for the total. Test members
+ * never count in a figure, so the backend is asked for `kind=real` (see metrics-members.ts).
+ */
+async function getMetricsMembers(session: NonNullable<Awaited<ReturnType<typeof getCurrentSession>>>): Promise<MetricsMembers> {
+  try {
+    return await fetchMetricsMembers(session.clinicSlug, (path) => staffFetch(path, { method: "GET" }));
+  } catch (error) {
+    if (error instanceof MetricsMembersError) {
+      throw new ApiError(error.message, error.status, error.code, error.detail);
+    }
 
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as {
-      code?: string;
-      message?: string;
-    } | null;
-
-    throw new ApiError(
-      `Voone staff request failed: ${response.status}`,
-      response.status,
-      body?.code,
-      body?.message,
-    );
+    throw error;
   }
-
-  return response.json() as Promise<Member[]>;
 }
 
 export default async function MetricsPage() {
@@ -53,11 +47,11 @@ export default async function MetricsPage() {
 
   // Money, rewards redeemed and the month's top clients come from the backend's own totals, not
   // from the members list (which is not the whole base and carries only a few history rows).
-  const [members, overview] = await Promise.all([
+  const [metricsMembers, overview] = await Promise.all([
     getMetricsMembers(session),
     session.clinicId ? fetchDashboardOverview(session.clinicId) : Promise.resolve(null),
   ]);
-  const metrics = buildMetrics(members);
+  const metrics = buildMetrics(metricsMembers.members, { totalMembers: metricsMembers.realCount });
   const topClients = topClientRows(overview);
   const topClientsAvailable = Array.isArray(overview?.topClientsThisMonth);
 

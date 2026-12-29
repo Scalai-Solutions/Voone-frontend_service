@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type UseMutationOptions } from "@tanstack/react-query";
 
+import { invalidateMemberFigures } from "@/features/members/api/useMembers";
 import { addMemberAsStaff } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 
@@ -19,8 +20,7 @@ export function useAddMember(options?: UseAddMemberOptions) {
     mutationFn: addMemberAsStaff,
     ...options,
     onSuccess: (data, variables, onMutateResult, context) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.members() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.adminMembers() });
+      invalidateMemberFigures(queryClient);
       options?.onSuccess?.(data, variables, onMutateResult, context);
     },
   });

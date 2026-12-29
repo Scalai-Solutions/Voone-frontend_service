@@ -30,7 +30,17 @@ export function memberAge(member: Member) {
   return member.birthYear ? new Date().getFullYear() - member.birthYear : null;
 }
 
-export function buildMetrics(members: Member[]) {
+/**
+ * `members` should already be the clinic's real members (the metrics pages ask the backend for
+ * `kind=real`); a test member is dropped here as a second check, so none can reach a figure.
+ * `options.totalMembers` is the backend's own real count (X-Real-Count) and wins over the length
+ * of the rows read, which is all the list carried.
+ */
+export function buildMetrics(allMembers: Member[], options: { totalMembers?: number | null } = {}) {
+  const members = allMembers.filter((member) => member.isTest !== true);
+  const backendTotal = options.totalMembers;
+  const totalMembers =
+    typeof backendTotal === "number" && Number.isInteger(backendTotal) && backendTotal >= 0 ? backendTotal : members.length;
   // The month the backend counts "this month" in: the Madrid calendar month.
   const monthKey = monthKeyIn("Europe/Madrid");
   const activeWalletMembers = members.filter((member) => Object.values(member.walletStatus).includes("added")).length;
@@ -38,7 +48,7 @@ export function buildMetrics(members: Member[]) {
 
   return {
     monthKey,
-    totalMembers: members.length,
+    totalMembers,
     totalTiers: membersByTier.length,
     activeWalletMembers,
     leadingTier: membersByTier[0],
