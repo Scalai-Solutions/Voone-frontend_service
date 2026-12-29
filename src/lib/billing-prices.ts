@@ -150,3 +150,22 @@ export const buildPricePatch = (
     ? { ok: true, body }
     : { ok: false, message: "No hay cambios que guardar." };
 };
+
+const PLAN_EUROS_WHOLE = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" });
+const PLAN_EUROS_CENTS = new Intl.NumberFormat("es-ES", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  useGrouping: "always",
+});
+
+/**
+ * A plan price as the payment page has always written it: "129 €", "1.290 €", "156,09 €",
+ * "1.560,90 €". Whole euros have no decimals, the thousands dot is always there, and any
+ * non-breaking space Intl emits becomes a plain space, so this equals the PLAN_PRICES text.
+ */
+export const formatPlanEuros = (cents: number): string => {
+  const euros = cents / 100;
+  const text = cents % 100 === 0 ? PLAN_EUROS_WHOLE.format(euros) : PLAN_EUROS_CENTS.format(euros);
+
+  return `${text} €`.replace(/[\u00a0\u202f]/g, " ");
+};

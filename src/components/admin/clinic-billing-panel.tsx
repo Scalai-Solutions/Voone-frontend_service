@@ -63,7 +63,13 @@ export function ClinicBillingPanel({
     try {
       await work();
     } catch (caught) {
-      setError(caught instanceof Error && "message" in caught ? String(caught.message) : "Error inesperado.");
+      setError(
+        caught instanceof ApiError
+          ? caught.detail?.trim() || "Error inesperado."
+          : caught instanceof Error && caught.message
+            ? caught.message
+            : "Error inesperado.",
+      );
     } finally {
       setBusy(false);
     }
@@ -90,7 +96,7 @@ export function ClinicBillingPanel({
       setMessage(value ? "Fecha de inicio de cobro guardada." : "Fecha de inicio de cobro quitada.");
     });
 
-  const savePrices = (body: object, done: string) =>
+  const savePrices = (body: object, done: string, onlyInterval?: "MONTH" | "YEAR") =>
     run(async () => {
       const next = await adminRequest<PriceView>(`/api/admin/clinics/${encodeURIComponent(clinicId)}/billing/prices`, {
         method: "PATCH",
@@ -98,7 +104,9 @@ export function ClinicBillingPanel({
       });
 
       setPrices(next);
-      setPriceText(inputsOf(next));
+      setPriceText((current) =>
+        onlyInterval ? { ...current, [onlyInterval]: inputsOf(next)[onlyInterval] } : inputsOf(next),
+      );
       setSavedText(inputsOf(next));
       setMessage(done);
     });
@@ -119,6 +127,7 @@ export function ClinicBillingPanel({
     savePrices(
       interval === "MONTH" ? { monthlyCents: null } : { yearlyCents: null },
       `Precio ${interval === "MONTH" ? "mensual" : "anual"} propio quitado: se cobra el precio estándar.`,
+      interval,
     );
 
   const applyPrices = () =>

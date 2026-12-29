@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 
 import { getBillingInvitePrices } from "@/lib/api-client";
 import { PLAN_PRICES, type BillingInterval } from "@/lib/billing";
-import { withVatCents } from "@/lib/billing-prices";
-import { formatCents } from "@/lib/money";
+import { formatPlanEuros, withVatCents } from "@/lib/billing-prices";
 
 /**
  * Where a clinic lands from a payment link a Voone admin sent it. The link is the only credential,
@@ -40,7 +39,7 @@ async function pricesFor(token: string): Promise<Record<BillingInterval, { base:
     const cents = fetched?.[interval];
 
     return typeof cents === "number" && Number.isFinite(cents) && cents > 0
-      ? { base: formatCents(cents), withVat: formatCents(withVatCents(cents)), per: PLAN_PRICES[interval].per }
+      ? { base: formatPlanEuros(cents), withVat: formatPlanEuros(withVatCents(cents)), per: PLAN_PRICES[interval].per }
       : PLAN_PRICES[interval];
   };
 

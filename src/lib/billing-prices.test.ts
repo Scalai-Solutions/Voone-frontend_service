@@ -5,10 +5,12 @@ import {
   buildPricePatch,
   centsToEuroInput,
   euroInputToCents,
+  formatPlanEuros,
   formatPaymentDate,
   parsePricePatch,
   withVatCents,
 } from "./billing-prices.ts";
+import { PLAN_PRICES } from "./billing.ts";
 
 describe("withVatCents", () => {
   it("adds 21% IVA to the monthly and yearly base prices", () => {
@@ -130,5 +132,22 @@ describe("parsePricePatch", () => {
     ]) {
       assert.equal(parsePricePatch(bad).ok, false, JSON.stringify(bad));
     }
+  });
+});
+
+describe("formatPlanEuros", () => {
+  it("writes whole euros without decimals and others with a decimal comma", () => {
+    assert.equal(formatPlanEuros(12900), "129 €");
+    assert.equal(formatPlanEuros(15609), "156,09 €");
+    assert.equal(formatPlanEuros(129000), "1.290 €");
+    assert.equal(formatPlanEuros(156090), "1.560,90 €");
+    assert.equal(formatPlanEuros(12950), "129,50 €");
+  });
+
+  it("matches the PLAN_PRICES fallback text exactly, so live and fallback never differ visibly", () => {
+    assert.equal(formatPlanEuros(12900), PLAN_PRICES.MONTH.base);
+    assert.equal(formatPlanEuros(withVatCents(12900)), PLAN_PRICES.MONTH.withVat);
+    assert.equal(formatPlanEuros(129000), PLAN_PRICES.YEAR.base);
+    assert.equal(formatPlanEuros(withVatCents(129000)), PLAN_PRICES.YEAR.withVat);
   });
 });
