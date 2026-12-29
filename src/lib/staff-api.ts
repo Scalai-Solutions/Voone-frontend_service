@@ -130,9 +130,10 @@ export const ADMIN_ACTOR_HEADERS = { "x-actor-role": "voone_admin" } as const;
 
 /**
  * Response headers the browser needs and the backend sets on purpose. X-Total-Count is the
- * number of members matching a list request, which the members screen pages by.
+ * number of members matching a list request, which the members screen pages by; X-Real-Count and
+ * X-Test-Count split that total into real and test members.
  */
-const FORWARDED_HEADERS = ["X-Total-Count"] as const;
+const FORWARDED_HEADERS = ["X-Total-Count", "X-Real-Count", "X-Test-Count"] as const;
 
 /**
  * Forwards the backend's status and body unchanged.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isForwardableClinicStaffPath } from "./admin-clinic-staff-paths.ts";
+import { isForwardableClinicStaffPath, isMemberPatchPath } from "./admin-clinic-staff-paths.ts";
 
 /**
  * Run with `npm test` (Node's built-in runner; no extra dependency).
@@ -74,5 +74,17 @@ describe("admin members proxy allowlist", () => {
     for (const [method, path] of refused) {
       assert.equal(isForwardableClinicStaffPath(split(path), method), false, `${method} ${path}`);
     }
+  });
+});
+
+describe("isMemberPatchPath", () => {
+  it("is true only for PATCH members/<id>", () => {
+    assert.equal(isMemberPatchPath(["members", "m_1"], "PATCH"), true);
+    assert.equal(isMemberPatchPath(["members", "m_1"], "patch"), true);
+    assert.equal(isMemberPatchPath(["members", "m_1"], "GET"), false);
+    assert.equal(isMemberPatchPath(["members", "m_1"], "DELETE"), false);
+    assert.equal(isMemberPatchPath(["members", "m_1", "points"], "PATCH"), false);
+    assert.equal(isMemberPatchPath(["members"], "PATCH"), false);
+    assert.equal(isMemberPatchPath(["visits", "v_1"], "PATCH"), false);
   });
 });

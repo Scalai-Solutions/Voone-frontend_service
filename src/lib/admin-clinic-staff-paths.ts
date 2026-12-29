@@ -35,6 +35,17 @@ const ALLOWED: Array<{ pattern: string[]; methods: string[] }> = [
   { pattern: ["notifications", "*"], methods: ["GET"] },
 ];
 
+/**
+ * The member edit (`PATCH members/:id`). The admin proxy rebuilds this body from a fixed list of
+ * fields (`pickMemberPatch`) instead of forwarding the browser's text, so `isTest` and any other
+ * key cannot ride along.
+ */
+export const isMemberPatchPath = (segments: string[], method: string): boolean =>
+  method.toUpperCase() === "PATCH" &&
+  segments.length === 2 &&
+  segments[0] === "members" &&
+  segments[1].length > 0;
+
 export const isForwardableClinicStaffPath = (
   segments: string[],
   method: string,

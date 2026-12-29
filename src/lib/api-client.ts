@@ -244,6 +244,11 @@ export interface Member {
   birthDate?: string | null;
   birthYear?: number | null;
   sex?: "mujer" | "hombre" | "otro" | "prefiero_no_decirlo" | null;
+  /**
+   * A test member: lives in the real clinic like any member but never counts in a figure.
+   * Absent on an older backend; treat absent like false.
+   */
+  isTest?: boolean;
   templateId: string;
   templateName: string;
   points: number;
@@ -287,6 +292,8 @@ export interface MemberPassWallet {
 export interface StaffMemberPassResult {
   member: Member;
   wallet: MemberPassWallet;
+  /** What happened to the referral code sent with a test member (absent when none was sent). */
+  referral?: { recorded: boolean; reason?: string };
 }
 
 export interface SendMemberPassEmailResult {
@@ -1102,13 +1109,23 @@ export function saveClinicGeoLocations(
   );
 }
 
-export type MemberListParams = { q?: string; tier?: string; limit?: number; offset?: number };
+/** Which members a list answers: everyone (the backend's default), real ones only, or test ones only. */
+export type MemberKind = "all" | "real" | "test";
+
+export type MemberListParams = {
+  q?: string;
+  tier?: string;
+  kind?: MemberKind;
+  limit?: number;
+  offset?: number;
+};
 
 const memberListPath = (params: MemberListParams) => {
   const query = new URLSearchParams();
 
   if (params.q) query.set("q", params.q);
   if (params.tier) query.set("tier", params.tier);
+  if (params.kind) query.set("kind", params.kind);
   if (params.limit !== undefined) query.set("limit", String(params.limit));
   if (params.offset !== undefined) query.set("offset", String(params.offset));
 
@@ -1123,20 +1140,34 @@ export type MemberPage = {
   members: Member[];
   /** Members matching the search and tier across every page; null if the backend did not say. */
   total: number | null;
+  /** Real members matching the same filters (X-Real-Count); null if the backend did not say. */
+  realCount: number | null;
+  /** Test members matching the same filters (X-Test-Count); null if the backend did not say. */
+  testCount: number | null;
 };
 
-/** One page of members with the total matching the same filters (the X-Total-Count header). */
+const countHeader = (response: Response, name: string): number | null => {
+  const header = response.headers.get(name);
+  const count = header === null ? Number.NaN : Number(header);
+
+  return Number.isInteger(count) && count >= 0 ? count : null;
+};
+
+/**
+ * One page of members with the total matching the same filters (the X-Total-Count header) and
+ * its split into real and test members (X-Real-Count, X-Test-Count).
+ */
 export async function getMembersPage(
   params: MemberListParams,
   apiBase: string = STAFF_API_BASE,
 ): Promise<MemberPage> {
   const response = await proxyResponse(`${apiBase}${memberListPath(params)}`, { method: "GET" });
-  const header = response.headers.get("X-Total-Count");
-  const total = header === null ? Number.NaN : Number(header);
 
   return {
     members: (await response.json()) as Member[],
-    total: Number.isInteger(total) && total >= 0 ? total : null,
+    total: countHeader(response, "X-Total-Count"),
+    realCount: countHeader(response, "X-Real-Count"),
+    testCount: countHeader(response, "X-Test-Count"),
   };
 }
 
@@ -1756,8 +1787,9 @@ export function passClaimUrl(claimToken: string): string {
 }
 
 /**
- * Registers a member that staff entered at reception, rather than one who signed
- * themselves up.
+ * Registers a TEST member (owner or manager only: the route hard-sets `isTest` and answers 403
+ * to anyone else). Phone and email are the tester's own; birth date, sex and a referral code are
+ * optional.
  *
  * consentMarketing is forced to false and cannot be set by the caller: staff cannot consent
  * to marketing on a client's behalf, so the only honest value is "no". A client who wants it
@@ -1765,8 +1797,11 @@ export function passClaimUrl(claimToken: string): string {
  */
 export async function addMemberAsStaff(input: {
   name: string;
+  phone: string;
   email: string;
-  phone?: string;
+  birthDate?: string;
+  sex?: NonNullable<Member["sex"]>;
+  referralCode?: string;
 }) {
   // No clinic argument: the route handler takes it from the session, so a signed-in member
   // of one clinic cannot enrol someone into another. consentMarketing and consentSource are

@@ -181,34 +181,49 @@ export const requireServiceWriteAllowed = async (): Promise<
   return guard;
 };
 
-/**
- * The guard for the test-mode ("Modo prueba") routes: a clinic session whose role is owner or
- * manager. A literal role check, not a permission: a team member granted a permission is still
- * not one of the roles the backend accepts for the sandbox. The role is what the handlers send
- * as `x-voone-role`.
- */
-export const requireSandboxSession = async (): Promise<
-  { session: VooneSession; role: "owner" | "manager" } | { response: Response }
-> => {
+const OWNER_OR_MANAGER_REFUSAL = "Solo el propietario o un gestor pueden hacer esto.";
+
+const ownerOrManagerGuard = async (
+  message: string,
+): Promise<{ session: VooneSession; role: TicketRole } | { response: Response }> => {
   const guard = await requireStaffSession();
 
   if ("response" in guard) {
     return guard;
   }
 
-  const { role } = guard.session;
+  // A literal role check, not a permission: a team member granted a permission is still not one
+  // of the roles these routes accept (the same check as the change-request guard).
+  const role = changeRequestRole(guard.session);
 
-  if (role !== "owner" && role !== "manager") {
+  if (!role) {
     return {
-      response: Response.json(
-        {
-          code: "FORBIDDEN",
-          message: "Solo el propietario o un gestor pueden usar el modo prueba.",
-        },
-        { status: 403 },
-      ),
+      response: Response.json({ code: "FORBIDDEN", message }, { status: 403 }),
     };
   }
 
   return { session: guard.session, role };
 };
+
+/**
+ * The guard for routes only the owner or a manager may use (adding a test member): a clinic
+ * session whose role is owner or manager. The role is what handlers send as `x-voone-role`.
+ * The session comes from the cookie, not from `request`, which is accepted so handlers pass the
+ * request they were given and the guard can grow a request-derived check without a signature
+ * change.
+ */
+export const requireOwnerOrManagerSession = async (
+  request?: Request,
+): Promise<{ session: VooneSession; role: TicketRole } | { response: Response }> => {
+  void request;
+
+  return ownerOrManagerGuard(OWNER_OR_MANAGER_REFUSAL);
+};
+
+/**
+ * The guard for the test-mode ("Modo prueba") routes: the same owner-or-manager check as
+ * `requireOwnerOrManagerSession`, with the test-mode refusal copy.
+ */
+export const requireSandboxSession = async (): Promise<
+  { session: VooneSession; role: TicketRole } | { response: Response }
+> => ownerOrManagerGuard("Solo el propietario o un gestor pueden usar el modo prueba.");
