@@ -22,7 +22,7 @@ import {
   type MemberKind,
   type NotificationSegmentInput,
 } from "@/lib/api-client";
-import { MEMBER_KINDS, emptyStateFor, kindLabel, kindTotal, membersCsv } from "@/lib/member-kind";
+import { AUDIENCE_TEST_NOTE, MEMBER_KINDS, emptyStateFor, kindLabel, kindTotal, membersCsv } from "@/lib/member-kind";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { cn } from "@/lib/utils";
 import { formatEuros } from "@/lib/euros";
@@ -141,6 +141,8 @@ export function MembersTable({
 
   function chooseKind(next: MemberKind) {
     setKind(next);
+    // The tier list belongs to the kind: a tier chosen under Test may not exist under Reales.
+    setTierFilter("all");
     setPage(1);
   }
 
@@ -203,7 +205,7 @@ export function MembersTable({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <MemberTotal total={counts.real} loading={members.isFetching} />
+          <MemberTotal total={counts.real} loading={members.isLoading} />
           {showCreator ? (
             <button type="button" aria-expanded={creatorOpen} onClick={() => setCreatorOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-[#d8cdf5] bg-[#f6f3ff] px-5 py-3 text-sm font-semibold text-[#5b3fd1] shadow-sm transition hover:bg-[#ede8fb]">
               <FlaskConical size={17} /> Añadir miembro de prueba
@@ -597,6 +599,7 @@ function AudiencesTable({ tiers: clinicTiers }: { tiers: string[] }) {
           ))}
         </tbody>
       </table>
+      <p className="px-5 py-3 text-xs text-[#927e72]">{AUDIENCE_TEST_NOTE}</p>
       {audiencesQuery.isLoading ? <p className="px-5 py-4 text-sm text-[#927e72]">Cargando segmentos guardados...</p> : null}
       {audiencesQuery.isError ? <p className="px-5 py-4 text-sm font-semibold text-[#b94135]">No se pudieron cargar los segmentos. Revisa la conexión e inténtalo de nuevo.</p> : null}
       {!audiencesQuery.isLoading && !audiencesQuery.isError && visibleRows.length === 0 ? <p className="px-5 py-4 text-sm text-[#927e72]">{rows.length === 0 ? "No hay segmentos guardados para este centro." : "Ningún segmento coincide con la búsqueda actual."}</p> : null}

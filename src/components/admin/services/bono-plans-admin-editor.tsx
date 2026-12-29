@@ -25,6 +25,7 @@ import {
 } from "@/lib/admin-services";
 import type { BonoPlanRow } from "@/lib/bono-api";
 import { formatEuros } from "@/lib/euros";
+import { bonoDeleteMessage } from "@/lib/member-kind";
 
 function BonoForm({
   idPrefix,
@@ -353,11 +354,7 @@ export function BonoPlansAdminEditor({ clinicId }: { clinicId: string }) {
             </div>
             {confirmingId === plan.id ? (
               <InlineConfirm
-                message={
-                  plan.issuedCount > 0
-                    ? `Delete "${plan.name}"? Clients already hold it, so it will be retired instead and their progress is kept.`
-                    : `Delete "${plan.name}"? This cannot be undone.`
-                }
+                message={bonoDeleteMessage(plan.name, plan.issuedCount)}
                 confirmLabel={plan.issuedCount > 0 ? "Yes, retire" : "Yes, delete"}
                 pendingLabel="Working..."
                 pending={remove.isPending}

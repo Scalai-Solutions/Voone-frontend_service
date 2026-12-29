@@ -2,6 +2,7 @@ import "server-only";
 
 import { ApiError, type Clinic, type DashboardOverview, type Member, type NotificationType, type WalletInfrastructure } from "@/lib/api-client";
 import { unresolvedCount, type ChangeRequestPage } from "@/lib/admin-change-requests";
+import { fetchMetricsMembers, type MetricsMembers } from "@/lib/metrics-members";
 import type { ProgramListItem } from "@/lib/onboarding-api";
 import { staffFetch } from "@/lib/staff-api";
 import { requireAdminSession } from "@/lib/staff-guard";
@@ -122,17 +123,22 @@ export async function getAdminClinicOverview(clinicId: string): Promise<Dashboar
 }
 
 /**
- * A clinic's members list, as its own metrics page reads it, for the tier, Wallet and age
- * breakdowns. The clinic routes answer only for an active centre, so an inactive one is null
- * without a call, as is a failed one.
+ * A clinic's real members, as its own metrics page reads them, for the tier, Wallet and age
+ * breakdowns, with the backend's real count (X-Real-Count) for the total. Test members never
+ * count in a figure, so `kind=real` is asked for (see metrics-members.ts). The clinic routes
+ * answer only for an active centre, so an inactive one is null without a call, as is a failed one.
  */
 export async function getAdminClinicMembers(
   clinic: Pick<Clinic, "slug" | "isActive">,
-): Promise<Member[] | null> {
+): Promise<MetricsMembers | null> {
   if (!clinic.isActive || !clinic.slug) return null;
 
   try {
-    return await adminFetch<Member[]>(`/v1/clinics/${encodeURIComponent(clinic.slug)}/members`);
+    const guard = await requireAdminSession();
+
+    if ("response" in guard) return null;
+
+    return await fetchMetricsMembers(clinic.slug, (path) => staffFetch(path, { method: "GET" }));
   } catch {
     return null;
   }

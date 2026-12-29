@@ -176,3 +176,35 @@ export const referralNote = (
     ? `Código de referido no aplicado: ${referral.reason}`
     : "Código de referido no aplicado.";
 };
+
+/**
+ * A member's name with the test tag, as plain text, for the notices and labels that cannot carry
+ * the badge component.
+ */
+export const memberLabel = (member: Pick<Member, "name" | "isTest">): string =>
+  member.isTest === true ? `${member.name} (Test)` : member.name;
+
+/** The one line under audience sizes and send buttons: test members get the message, not the count. */
+export const AUDIENCE_TEST_NOTE = "Los miembros de prueba reciben los envíos pero no se cuentan.";
+
+/**
+ * The template save's confirmation. `eligible` is the backend's count of real members holding a
+ * card; the refresh also reaches the test members' cards, which are not counted, so zero does not
+ * mean there are no cards.
+ */
+export const refreshConfirmMessage = (eligible: number): string => {
+  if (eligible === 1) return "Se actualizará 1 tarjeta";
+  if (eligible > 1) return `Se actualizarán ${eligible.toLocaleString("es-ES")} tarjetas`;
+
+  return "Todavía no hay tarjetas de clientes emitidas; el cambio se aplicará a las nuevas (y a las de prueba, que no se cuentan).";
+};
+
+/**
+ * The admin's confirm before deleting a bono plan. `issuedCount` counts real members only, but the
+ * backend retires (not deletes) a plan that anyone holds, a test member included, so zero does
+ * not promise a permanent delete.
+ */
+export const bonoDeleteMessage = (planName: string, issuedCount: number): string =>
+  issuedCount > 0
+    ? `Delete "${planName}"? Clients already hold it, so it will be retired instead and their progress is kept.`
+    : `Delete "${planName}"? If a test member holds it (test members are not counted above), it will be retired instead and their progress is kept; otherwise this cannot be undone.`;

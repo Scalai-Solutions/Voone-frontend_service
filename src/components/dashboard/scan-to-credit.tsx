@@ -8,11 +8,13 @@ import { newIdempotencyKey } from "@/lib/api-client";
 import { useCreditMember } from "@/features/members/api/useCreditMember";
 import { useMembers } from "@/features/members/api/useMembers";
 import { ProgramVisitPanel } from "@/components/dashboard/program-visit-panel";
+import { TestBadge } from "@/components/shared/test-badge";
 import { useTourHoldsCamera } from "@/features/tour/tour-provider";
 import { useRecordVisit, useStaffProgram } from "@/features/program/api/useStaffProgram";
 import { useTreatments } from "@/features/treatments/api/useTreatments";
 import { ApiError, lookupMemberByWalletCode, type Member } from "@/lib/api-client";
 import { formatEuros } from "@/lib/euros";
+import { memberLabel } from "@/lib/member-kind";
 import { formatPoints } from "@/lib/points";
 
 function walletCodeFromScan(value: string): string {
@@ -95,7 +97,7 @@ export function ScanToCredit({ initialMemberId }: { initialMemberId?: string }) 
       );
     },
     onSuccess: (member) => {
-      resetScan(`Puntos añadidos a ${member.name}. Nuevo saldo: ${formatPoints(member.points)} puntos.`);
+      resetScan(`Puntos añadidos a ${memberLabel(member)}. Nuevo saldo: ${formatPoints(member.points)} puntos.`);
     },
   });
 
@@ -195,7 +197,7 @@ export function ScanToCredit({ initialMemberId }: { initialMemberId?: string }) 
         const member = await lookupMemberByWalletCode(walletCodeFromScan(normalizedValue));
 
         selectMember(member, "Pase Wallet reconocido. Selecciona un tratamiento.");
-        setNotice(`Miembro encontrado: ${member.name}`);
+        setNotice(`Miembro encontrado: ${memberLabel(member)}`);
       } catch {
         setScanMessage("Ningún miembro coincide con este código. Busca por nombre, móvil o email.");
       }
@@ -251,7 +253,7 @@ export function ScanToCredit({ initialMemberId }: { initialMemberId?: string }) 
     if (exactMember) {
       setMatchingMembers([]);
       selectMember(exactMember, "Miembro encontrado. Selecciona un tratamiento.");
-      setNotice(`Miembro encontrado: ${exactMember.name}`);
+      setNotice(`Miembro encontrado: ${memberLabel(exactMember)}`);
       return;
     }
 
@@ -268,7 +270,7 @@ export function ScanToCredit({ initialMemberId }: { initialMemberId?: string }) 
 
       setMatchingMembers([]);
       selectMember(walletMember, "Pase Wallet reconocido. Selecciona un tratamiento.");
-      setNotice(`Miembro encontrado: ${walletMember.name}`);
+      setNotice(`Miembro encontrado: ${memberLabel(walletMember)}`);
     } catch {
       setMatchingMembers([]);
       setNotice("Escribe un nombre, móvil, email o código Wallet válido para buscar.");
@@ -313,7 +315,7 @@ export function ScanToCredit({ initialMemberId }: { initialMemberId?: string }) 
           },
           onSuccess: (outcome) => {
             resetScan(
-              `Visita registrada para ${selectedMember.name}. Progreso añadido: ${formatEuros(outcome.progress)}.`
+              `Visita registrada para ${memberLabel(selectedMember)}. Progreso añadido: ${formatEuros(outcome.progress)}.`
             );
           },
         }
@@ -364,7 +366,7 @@ export function ScanToCredit({ initialMemberId }: { initialMemberId?: string }) 
             </div>
           </div>
           <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl border border-white/10 bg-black/20 px-5 py-4 text-sm text-[#c9bbb3]">
-            <span>{selectedMember ? `${selectedMember.name} · ${formatPoints(selectedMember.points)} puntos` : scanMessage}</span>
+            <span>{selectedMember ? `${memberLabel(selectedMember)} · ${formatPoints(selectedMember.points)} puntos` : scanMessage}</span>
             <span className="font-semibold text-[#d6a979]">{isSaving ? "Guardando" : "Listo"}</span>
           </div>
         </div>
@@ -391,7 +393,7 @@ export function ScanToCredit({ initialMemberId }: { initialMemberId?: string }) 
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#d6a979]">Visita de miembro</p>
-                    <h2 className="mt-3 font-serif text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">{selectedMember.name}</h2>
+                    <h2 className="mt-3 font-serif text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">{selectedMember.name}{selectedMember.isTest ? <TestBadge className="ml-3 text-xs" /> : null}</h2>
                   </div>
                   <span className="rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-[#e7d7cc]">{selectedMember.tier}</span>
                 </div>
@@ -474,7 +476,7 @@ export function ScanToCredit({ initialMemberId }: { initialMemberId?: string }) 
               <div className="mt-4 space-y-2">
                 {matchingMembers.map((member) => (
                   <button key={member.id} type="button" onClick={() => selectMember(member, "Miembro seleccionado. Selecciona un tratamiento.")} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#ded1c8] bg-white px-4 py-3 text-left text-sm hover:border-[#b8864b]">
-                    <span><span className="block font-semibold">{member.name}</span><span className="mt-1 block text-xs text-[#927e72]">{member.identity}{member.email ? ` · ${member.email}` : ""}</span></span>
+                    <span><span className="block font-semibold">{member.name}{member.isTest ? <TestBadge className="ml-2" /> : null}</span><span className="mt-1 block text-xs text-[#927e72]">{member.identity}{member.email ? ` · ${member.email}` : ""}</span></span>
                     <span className="text-xs font-semibold text-[#9b633e]">Elegir</span>
                   </button>
                 ))}

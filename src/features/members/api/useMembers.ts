@@ -37,7 +37,8 @@ export function invalidateMemberFigures(queryClient: QueryClient) {
 export function useMembers(options?: { initialData?: Member[] }) {
   return useQuery({
     queryKey: queryKeys.members(),
-    queryFn: () => getMembers({ limit: 200, offset: 0 }),
+    // Everyone, testers included and tagged: the scan screen finds a member to record a visit for.
+    queryFn: () => getMembers({ kind: "all", limit: 200, offset: 0 }),
     staleTime: 0,
     gcTime: 0,
     refetchOnMount: "always",

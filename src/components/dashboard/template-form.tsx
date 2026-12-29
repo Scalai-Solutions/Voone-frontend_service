@@ -27,6 +27,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { chooseLogoUrl } from "@/lib/logo-choice";
 import { cn } from "@/lib/utils";
 import { WALLET_TEXT_MAX, WALLET_TEXT_MAX_MESSAGE, clampChars, countChars } from "@/lib/wallet-text";
+import { refreshConfirmMessage } from "@/lib/member-kind";
 import { CharCounter } from "@/components/shared/char-counter";
 
 // One URL and nothing else: a pasted line such as "foto.jpg  logo  https://..." is rejected here
@@ -535,11 +536,7 @@ export function TemplateForm({ clinicId, initialTemplate, presets, selectedPrese
                 {refreshStatus.isPending
                   ? "Comprobando cuántas tarjetas se actualizarán..."
                   : status
-                    ? status.eligible > 0
-                      ? status.eligible === 1
-                        ? "Se actualizará 1 tarjeta"
-                        : `Se actualizarán ${status.eligible.toLocaleString("es-ES")} tarjetas`
-                      : "Todavía no hay tarjetas emitidas; el cambio se aplicará a las nuevas."
+                    ? refreshConfirmMessage(status.eligible)
                     : "No se pudo comprobar cuántas tarjetas se actualizarán."}
               </p>
               <div className="flex gap-2">

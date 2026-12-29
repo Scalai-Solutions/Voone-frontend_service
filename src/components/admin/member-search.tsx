@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 
+import { TestBadge } from "@/components/shared/test-badge";
 import { WalletStatusBadges } from "@/components/shared/status-badges";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,6 +37,7 @@ export function AdminMemberSearch() {
                 <tr key={member.id}>
                   <td className="px-4 py-3">
                     <Link href={`/dashboard/members/${member.id}`} className="font-medium text-primary hover:underline">{member.name}</Link>
+                    {member.isTest ? <TestBadge className="ml-2" /> : null}
                     <p className="text-xs text-muted-foreground">{member.code ?? member.id} - {member.identity}</p>
                   </td>
                   <td className="px-4 py-3">{member.templateName}</td>

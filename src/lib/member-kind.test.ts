@@ -3,15 +3,19 @@ import { describe, it } from "node:test";
 
 import type { Member } from "./api-client.ts";
 import {
+  AUDIENCE_TEST_NOTE,
   MEMBER_CSV_HEADERS,
+  bonoDeleteMessage,
   canAddTestMember,
   csvRow,
   emptyStateFor,
   kindLabel,
   kindQuery,
   kindTotal,
+  memberLabel,
   membersCsv,
   referralNote,
+  refreshConfirmMessage,
   testMemberErrorMessage,
 } from "./member-kind.ts";
 
@@ -237,5 +241,47 @@ describe("referralNote", () => {
   it("still says it was not applied when the backend sent no reason or no result", () => {
     assert.equal(referralNote({ recorded: false }, true), "Código de referido no aplicado.");
     assert.equal(referralNote(undefined, true), "Código de referido no aplicado.");
+  });
+});
+
+describe("memberLabel", () => {
+  it("names a real member as is and tags a test member in plain text (notices cannot carry a badge)", () => {
+    assert.equal(memberLabel({ name: "Ana", isTest: false }), "Ana");
+    assert.equal(memberLabel({ name: "Ana" }), "Ana");
+    assert.equal(memberLabel({ name: "Ana", isTest: true }), "Ana (Test)");
+  });
+});
+
+describe("AUDIENCE_TEST_NOTE", () => {
+  it("is the one agreed line", () => {
+    assert.equal(AUDIENCE_TEST_NOTE, "Los miembros de prueba reciben los envíos pero no se cuentan.");
+  });
+});
+
+describe("refreshConfirmMessage", () => {
+  it("says how many client cards the backend counted (real members only)", () => {
+    assert.equal(refreshConfirmMessage(1), "Se actualizará 1 tarjeta");
+    assert.equal(refreshConfirmMessage(1200), `Se actualizarán ${(1200).toLocaleString("es-ES")} tarjetas`);
+  });
+
+  it("does not claim there are no cards when only test cards may exist", () => {
+    assert.equal(
+      refreshConfirmMessage(0),
+      "Todavía no hay tarjetas de clientes emitidas; el cambio se aplicará a las nuevas (y a las de prueba, que no se cuentan).",
+    );
+  });
+});
+
+describe("bonoDeleteMessage", () => {
+  it("tells a plan that clients hold it is retired, not deleted", () => {
+    assert.match(bonoDeleteMessage("Bono 5", 3), /retired instead/);
+  });
+
+  it("does not promise a permanent delete when no real client holds it: a test member might", () => {
+    const message = bonoDeleteMessage("Bono 5", 0);
+
+    assert.doesNotMatch(message, /\? This cannot be undone\.$/);
+    assert.match(message, /test member/);
+    assert.match(message, /retired instead/);
   });
 });
