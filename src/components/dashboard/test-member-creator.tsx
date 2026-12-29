@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAddMember } from "@/features/members/api/useAddMember";
 import { useStaffScope } from "@/features/members/staff-scope";
 import { ApiError, type Member, type StaffMemberPassResult } from "@/lib/api-client";
-import { referralNote, testMemberErrorMessage } from "@/lib/member-kind";
+import { referralNote, testMemberErrorMessage, testMemberOutcome } from "@/lib/member-kind";
 import { normalizeSpanishMobile } from "@/lib/phone-es";
 
 const EMPTY = { name: "", phone: "", email: "", birthDate: "", sex: "", referralCode: "" };
@@ -78,6 +78,11 @@ export function TestMemberCreator() {
       },
       {
         onSuccess: (result) => {
+          // A member the server did not flag as test is an error, not a success with a badge.
+          const outcome = testMemberOutcome(result);
+
+          if (outcome.kind === "not-test") return setProblem(outcome.message);
+
           setIssued({ result, typedReferral: referralCode !== "" });
           setCopied(false);
           setValues(EMPTY);
@@ -87,6 +92,7 @@ export function TestMemberCreator() {
     );
   }
 
+  const outcome = issued ? testMemberOutcome(issued.result) : null;
   const passLink = issued?.result.wallet.addToWalletUrl ?? null;
   const referral = issued ? referralNote(issued.result.referral, issued.typedReferral) : null;
 
@@ -143,7 +149,8 @@ export function TestMemberCreator() {
       {issued ? (
         <section className="rounded-3xl border border-[#d8cdf5] bg-[#f6f3ff] p-5 text-[#2e2421]">
           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <WalletCards className="h-4 w-4" /> Pase creado para {issued.result.member.name} <TestBadge />
+            <WalletCards className="h-4 w-4" /> {outcome?.kind === "updated" ? `${issued.result.member.name}: ${outcome.message}` : outcome?.message}{" "}
+            {outcome?.showTestBadge ? <TestBadge /> : null}
           </p>
           {referral ? <p role="status" className="mt-2 text-sm text-[#806d63]">{referral}</p> : null}
           {passLink ? (

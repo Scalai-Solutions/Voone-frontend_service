@@ -17,6 +17,7 @@ import {
   referralNote,
   refreshConfirmMessage,
   testMemberErrorMessage,
+  testMemberOutcome,
 } from "./member-kind.ts";
 
 const member = (over: Partial<Member> = {}): Member => ({
@@ -192,6 +193,25 @@ describe("canAddTestMember", () => {
 });
 
 describe("testMemberErrorMessage", () => {
+  it("does not send an owner who is already a client to 'use your own' contact", () => {
+    const message = testMemberErrorMessage({ status: 409, code: "MEMBER_KIND_MISMATCH" });
+
+    assert.doesNotMatch(message, /tu propio/);
+    assert.match(message, /Usa otro email y otro móvil a los que tengas acceso\./);
+  });
+
+  it("shows the message of an email another tester already uses", () => {
+    assert.equal(
+      testMemberErrorMessage({
+        status: 409,
+        code: "MEMBER_EMAIL_IN_USE",
+        detail: "Ese email ya lo usa otro miembro de prueba. Usa otro email.",
+      }),
+      "Ese email ya lo usa otro miembro de prueba. Usa otro email.",
+    );
+    assert.match(testMemberErrorMessage({ status: 409, code: "MEMBER_EMAIL_IN_USE" }), /otro miembro de prueba/);
+  });
+
   it("explains a contact that belongs to a real member", () => {
     assert.match(
       testMemberErrorMessage({ status: 409, code: "MEMBER_KIND_MISMATCH", detail: "x" }),
@@ -231,10 +251,32 @@ describe("referralNote", () => {
     assert.equal(referralNote({ recorded: true }, true), "Código de referido aplicado.");
   });
 
-  it("gives the reason when it was not applied", () => {
+  it("says in Spanish why each code the backend sends was not applied", () => {
+    const expected: Record<string, RegExp> = {
+      no_referrer: /ning[uú]n miembro/,
+      no_program: /programa de referidos/,
+      KIND_MISMATCH: /un miembro de prueba solo puede usar el código de otro miembro de prueba, y uno real solo el de otro real/,
+      self: /propio código/,
+      too_late: /demasiado tarde/,
+      already_referred: /ya tenía un referido/,
+      existing_member: /ese miembro ya existía, los referidos solo cuentan para miembros nuevos/,
+      referrals_unavailable: /no están disponibles/,
+      error: /no se pudo aplicar/,
+    };
+
+    for (const [reason, pattern] of Object.entries(expected)) {
+      const note = referralNote({ recorded: false, reason }, true);
+
+      assert.match(note ?? "", /^Código de referido no aplicado: /, reason);
+      assert.match(note ?? "", pattern, reason);
+      assert.ok(!note?.includes(reason), `${reason} printed raw`);
+    }
+  });
+
+  it("falls back to a generic reason for a code it does not know", () => {
     assert.equal(
-      referralNote({ recorded: false, reason: "El código no existe" }, true),
-      "Código de referido no aplicado: El código no existe",
+      referralNote({ recorded: false, reason: "algo_nuevo" }, true),
+      "Código de referido no aplicado: no se pudo aplicar.",
     );
   });
 
@@ -283,5 +325,36 @@ describe("bonoDeleteMessage", () => {
     assert.doesNotMatch(message, /\? This cannot be undone\.$/);
     assert.match(message, /test member/);
     assert.match(message, /retired instead/);
+  });
+});
+
+describe("testMemberOutcome", () => {
+  const member = (isTest: boolean | undefined) => ({ name: "Ana", isTest });
+
+  it("reports a new test member as created, with the Test badge", () => {
+    assert.deepEqual(testMemberOutcome({ member: member(true), created: true }), {
+      kind: "created",
+      message: "Pase creado para Ana",
+      showTestBadge: true,
+    });
+  });
+
+  it("says the member already existed and was updated when the backend answered 200", () => {
+    assert.deepEqual(testMemberOutcome({ member: member(true), created: false }), {
+      kind: "updated",
+      message:
+        "Ya existía un miembro de prueba con ese email o móvil; se han actualizado su nombre, email y móvil.",
+      showTestBadge: true,
+    });
+  });
+
+  it("refuses to show success, or the badge, for a member the server did not flag as test", () => {
+    for (const flag of [false, undefined]) {
+      const outcome = testMemberOutcome({ member: member(flag), created: true });
+
+      assert.equal(outcome.kind, "not-test");
+      assert.equal(outcome.showTestBadge, false);
+      assert.match(outcome.message, /^El servidor no ha marcado el miembro como de prueba/);
+    }
   });
 });

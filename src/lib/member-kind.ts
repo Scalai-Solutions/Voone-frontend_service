@@ -147,7 +147,13 @@ export const testMemberErrorMessage = (error: {
   detail?: string;
 }): string => {
   if (error.code === "MEMBER_KIND_MISMATCH") {
-    return "Ese email o teléfono ya pertenece a un miembro real, y un miembro de prueba no puede compartirlo. Usa tu propio email y teléfono.";
+    return "Ese email o teléfono ya pertenece a un miembro real, y un miembro de prueba no puede compartirlo. Usa otro email y otro móvil a los que tengas acceso.";
+  }
+
+  if (error.code === "MEMBER_EMAIL_IN_USE") {
+    return error.detail?.trim()
+      ? error.detail
+      : "Ese email ya lo usa otro miembro de prueba. Usa otro email.";
   }
 
   if (error.code === "MEMBER_MATCH_AMBIGUOUS") {
@@ -161,8 +167,25 @@ export const testMemberErrorMessage = (error: {
   return error.detail?.trim() ? error.detail : CREATE_FAILED;
 };
 
+/** Why a typed referral code was not applied, by the reason codes the backend sends. */
+const REFERRAL_REASONS: Record<string, string> = {
+  no_referrer: "ningún miembro tiene ese código",
+  no_program: "el centro no tiene un programa de referidos activo",
+  KIND_MISMATCH:
+    "un miembro de prueba solo puede usar el código de otro miembro de prueba, y uno real solo el de otro real",
+  self: "no se puede usar el propio código",
+  too_late: "es demasiado tarde para aplicar un código a este miembro",
+  already_referred: "este miembro ya tenía un referido",
+  existing_member: "ese miembro ya existía, los referidos solo cuentan para miembros nuevos",
+  referrals_unavailable: "los referidos no están disponibles ahora mismo",
+  error: "no se pudo aplicar",
+};
+
+const REFERRAL_FALLBACK = "no se pudo aplicar";
+
 /**
- * The extra success line when a referral code was typed: whether it was applied and, if not, why.
+ * The extra success line when a referral code was typed: whether it was applied and, if not, why
+ * (the backend's reason code in Spanish; an unknown code reads as a generic "could not apply").
  * Null when no code was typed (`typed` false).
  */
 export const referralNote = (
@@ -171,10 +194,51 @@ export const referralNote = (
 ): string | null => {
   if (!typed) return null;
   if (referral?.recorded) return "Código de referido aplicado.";
+  if (!referral?.reason) return "Código de referido no aplicado.";
 
-  return referral?.reason
-    ? `Código de referido no aplicado: ${referral.reason}`
-    : "Código de referido no aplicado.";
+  const reason = Object.hasOwn(REFERRAL_REASONS, referral.reason)
+    ? REFERRAL_REASONS[referral.reason]
+    : REFERRAL_FALLBACK;
+
+  return `Código de referido no aplicado: ${reason}.`;
+};
+
+export type TestMemberOutcome = {
+  /** "not-test": the server returned a member it did not flag as test; show an error, not success. */
+  kind: "created" | "updated" | "not-test";
+  message: string;
+  showTestBadge: boolean;
+};
+
+/**
+ * What the create form reports. `created` is the backend's 201 (a new member) versus 200 (an
+ * existing test member matched and updated), passed through by the proxy. The Test badge shows
+ * only for a member the server itself flagged `isTest: true`; anything else is an error, never a
+ * success line with a badge the member does not have.
+ */
+export const testMemberOutcome = (result: {
+  member: { name: string; isTest?: boolean };
+  created?: boolean;
+}): TestMemberOutcome => {
+  if (result.member.isTest !== true) {
+    return {
+      kind: "not-test",
+      message:
+        "El servidor no ha marcado el miembro como de prueba, así que no se muestra como creado. Revisa la lista de miembros y avisa a Voone.",
+      showTestBadge: false,
+    };
+  }
+
+  if (result.created === false) {
+    return {
+      kind: "updated",
+      message:
+        "Ya existía un miembro de prueba con ese email o móvil; se han actualizado su nombre, email y móvil.",
+      showTestBadge: true,
+    };
+  }
+
+  return { kind: "created", message: `Pase creado para ${result.member.name}`, showTestBadge: true };
 };
 
 /**

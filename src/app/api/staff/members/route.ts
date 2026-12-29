@@ -96,5 +96,13 @@ export async function POST(request: Request) {
 
   const payload = await response.json();
 
-  return Response.json(withFrontendPassLink(payload, request));
+  // The backend answers 201 for a new member and 200 when an existing test member matched and
+  // was updated; the form words the two differently, so the status travels in the body.
+  const withLink = withFrontendPassLink(payload, request);
+
+  return Response.json(
+    typeof withLink === "object" && withLink !== null
+      ? { ...withLink, created: response.status === 201 }
+      : withLink,
+  );
 }

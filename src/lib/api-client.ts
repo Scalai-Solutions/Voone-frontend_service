@@ -292,6 +292,8 @@ export interface MemberPassWallet {
 export interface StaffMemberPassResult {
   member: Member;
   wallet: MemberPassWallet;
+  /** True when the member was created (201), false when an existing test member matched and was updated (200); set by the proxy. */
+  created?: boolean;
   /** What happened to the referral code sent with a test member (absent when none was sent). */
   referral?: { recorded: boolean; reason?: string };
 }
@@ -1138,11 +1140,11 @@ export function getMembers(params: MemberListParams = {}, apiBase?: string) {
 
 export type MemberPage = {
   members: Member[];
-  /** Members matching the search and tier across every page; null if the backend did not say. */
+  /** Members matching the search, tier and kind across every page; null if the backend did not say. */
   total: number | null;
-  /** Real members matching the same filters (X-Real-Count); null if the backend did not say. */
+  /** The clinic's real members, clinic-wide (X-Real-Count; ignores q, tier and kind); null if unsent. */
   realCount: number | null;
-  /** Test members matching the same filters (X-Test-Count); null if the backend did not say. */
+  /** The clinic's test members, clinic-wide (X-Test-Count; ignores q, tier and kind); null if unsent. */
   testCount: number | null;
 };
 
@@ -1154,8 +1156,9 @@ const countHeader = (response: Response, name: string): number | null => {
 };
 
 /**
- * One page of members with the total matching the same filters (the X-Total-Count header) and
- * its split into real and test members (X-Real-Count, X-Test-Count).
+ * One page of members with the total matching the filters (the X-Total-Count header) and the
+ * clinic's real and test member counts (X-Real-Count, X-Test-Count), which are clinic-wide and
+ * do not follow the search, tier or kind.
  */
 export async function getMembersPage(
   params: MemberListParams,
@@ -1798,9 +1801,10 @@ export function passClaimUrl(claimToken: string): string {
  * to anyone else). Phone and email are the tester's own; birth date, sex and a referral code are
  * optional.
  *
- * consentMarketing is forced to false and cannot be set by the caller: staff cannot consent
- * to marketing on a client's behalf, so the only honest value is "no". A client who wants it
- * opts in through the public form, which is the one place the choice is actually theirs.
+ * Consent is not an input: the backend creates a test member with consentMarketing true (the
+ * tester consents for themselves, so sends and automations can be tried on them), and the route
+ * strips any consent field the browser sends. A real client's consent only comes from the
+ * public form.
  */
 export async function addMemberAsStaff(input: {
   name: string;
@@ -1811,8 +1815,8 @@ export async function addMemberAsStaff(input: {
   referralCode?: string;
 }) {
   // No clinic argument: the route handler takes it from the session, so a signed-in member
-  // of one clinic cannot enrol someone into another. consentMarketing and consentSource are
-  // set there too, for the same reason — a caller must not describe its own provenance.
+  // of one clinic cannot enrol someone into another. consent and its source are set
+  // by the backend, never taken from the caller.
   return staffProxyFetch<StaffMemberPassResult>("/members", {
     method: "POST",
     body: JSON.stringify(input),
