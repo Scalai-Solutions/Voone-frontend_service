@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Building2, Gift, MessageSquare, PiggyBank, Star, UserPlus, UsersRound, WalletCards } from "lucide-react";
+import { AlertTriangle, Banknote, Building2, Gift, HandCoins, MessageSquare, PiggyBank, Star, UserPlus, UsersRound, WalletCards } from "lucide-react";
 
 import { MetricCard } from "@/components/shared/metrics-kit";
 import { PageHeader } from "@/components/shared/page-kit";
 import { getAdminMetrics, type PlatformMetrics } from "@/lib/admin-api";
+import { formatPaymentDate } from "@/lib/billing-prices";
 import { percentage } from "@/lib/member-metrics";
 import { formatCents, formatCount } from "@/lib/money";
 
@@ -47,7 +48,7 @@ export default async function AdminMetricsPage() {
 }
 
 function MetricsBody({ metrics }: { metrics: PlatformMetrics }) {
-  const { members, money, rewards, communications, referrals, reviews } = metrics;
+  const { members, money, rewards, communications, referrals, reviews, revenue } = metrics;
   const topTypeSent = Math.max(1, ...communications.byType.map((row) => row.sent));
 
   return (
@@ -62,6 +63,15 @@ function MetricsBody({ metrics }: { metrics: PlatformMetrics }) {
         <MetricCard icon={UserPlus} eyebrow="Referidos" value={formatCount(referrals.counted)} detail={`Ya pagaron su primer tratamiento · ${formatCount(referrals.total)} registrados`} />
         <MetricCard icon={Star} eyebrow="Reseñas 5★ en Google" value={formatCount(reviews.fiveStarGoogleClicks)} detail={`Pulsaron el botón de Google, de ${formatCount(reviews.fiveStar)} valoraciones de 5 estrellas`} />
       </section>
+
+      <Panel eyebrow="Ingresos" title="Lo que cobra Voone a los centros">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <MetricCard icon={Banknote} eyebrow="Cobrado este mes" value={formatCents(revenue.collectedThisMonthCents)} detail="Sin IVA" />
+          <MetricCard icon={HandCoins} eyebrow="Cobrado en total" value={formatCents(revenue.collectedTotalCents)} detail="Sin IVA" />
+          <MetricCard icon={Building2} eyebrow="Centros que pagan" value={formatCount(revenue.payingClinics)} detail={`${formatCount(revenue.payingClinics)} de ${formatCount(metrics.clinics.total)} centros`} />
+          <MetricCard icon={AlertTriangle} eyebrow="Con pago fallido" value={formatCount(revenue.pastDueClinics)} detail="Su último cobro no se pudo realizar" />
+        </div>
+      </Panel>
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel eyebrow="Niveles" title="Personas y gasto por nivel">
@@ -125,7 +135,7 @@ function MetricsBody({ metrics }: { metrics: PlatformMetrics }) {
       <Panel eyebrow="Desglose" title="Por centro">
         {metrics.clinicsBreakdown.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[960px] text-left text-sm">
               <thead className="border-b border-[#eadfd8] text-[11px] font-bold uppercase tracking-[0.14em] text-[#a47845]">
                 <tr>
                   <th scope="col" className="py-2 pr-3">Centro</th>
@@ -133,7 +143,9 @@ function MetricsBody({ metrics }: { metrics: PlatformMetrics }) {
                   <th scope="col" className="py-2 pr-3 text-right">Dinero gastado</th>
                   <th scope="col" className="py-2 pr-3 text-right">Referidos</th>
                   <th scope="col" className="py-2 pr-3 text-right">Mensajes enviados</th>
-                  <th scope="col" className="py-2 text-right">5★ en Google</th>
+                  <th scope="col" className="py-2 pr-3 text-right">5★ en Google</th>
+                  <th scope="col" className="py-2 pr-3 text-right">Último pago</th>
+                  <th scope="col" className="py-2 text-right">Cobrado</th>
                 </tr>
               </thead>
               <tbody>
@@ -149,11 +161,14 @@ function MetricsBody({ metrics }: { metrics: PlatformMetrics }) {
                     <td className="py-2.5 pr-3 text-right tabular-nums">{formatCents(row.spentCents)}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">{formatCount(row.referrals)}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">{formatCount(row.communicationsSent)}</td>
-                    <td className="py-2.5 text-right tabular-nums">{formatCount(row.fiveStarGoogleClicks)}</td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums">{formatCount(row.fiveStarGoogleClicks)}</td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums text-[#806d63]">{row.lastPaymentAt ? formatPaymentDate(row.lastPaymentAt) : "Sin pagos"}</td>
+                    <td className="py-2.5 text-right tabular-nums">{formatCents(row.collectedTotalCents)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <p className="mt-3 text-xs text-[#927e72]">Cobrado es lo que ha pagado cada centro desde siempre, sin IVA.</p>
           </div>
         ) : <Empty>Todavía no hay centros.</Empty>}
       </Panel>

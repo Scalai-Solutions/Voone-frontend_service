@@ -11,6 +11,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useInfiniteClinics } from "@/features/clinics/api/useClinics";
+import { formatPaymentDate } from "@/lib/billing-prices";
+import { formatCents } from "@/lib/money";
+
+/**
+ * One column template for the header and every row, so they always line up. From lg the row is a
+ * grid; "Diseños" only joins from xl, because at lg (about 820px of row) the extra payment columns
+ * leave no room for it. Below lg the row is stacked and shows the same figures in one muted line.
+ */
+const ROW_COLUMNS =
+  "lg:grid-cols-[44px_minmax(150px,1.2fr)_minmax(130px,0.9fr)_90px_110px_100px_90px] lg:gap-3 xl:grid-cols-[44px_minmax(190px,1.2fr)_minmax(150px,0.9fr)_100px_110px_120px_100px_100px] xl:gap-4";
 
 const ownerLabel = (clinic: { users: Array<{ email: string; role: string }> }) =>
   clinic.users.find((user) => user.role === "OWNER")?.email ?? clinic.users[0]?.email ?? "Sin usuario";
@@ -77,17 +87,19 @@ export function ClinicsList() {
       </div>
       {filtered.length ? (
         <div className="overflow-hidden rounded-[24px] border border-[#ded2cb] bg-white/78 shadow-[0_24px_70px_-50px_rgba(67,48,43,0.68)] backdrop-blur-xl">
-          <div className="hidden grid-cols-[44px_minmax(220px,1.2fr)_minmax(180px,0.9fr)_120px_150px_120px] items-center gap-4 border-b border-[#e7ddd7] bg-[#fffaf6]/82 px-5 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8c7870] lg:grid">
+          <div className={`hidden ${ROW_COLUMNS} items-center border-b border-[#e7ddd7] bg-[#fffaf6]/82 px-5 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8c7870] lg:grid`}>
             <span />
             <span>Perfil</span>
             <span>Contacto</span>
             <span>Estado</span>
-            <span>Diseños</span>
+            <span className="hidden xl:block">Diseños</span>
+            <span>Último pago</span>
+            <span>Importe</span>
             <span />
           </div>
           {filtered.map((clinic) => (
             <div key={clinic.id}>
-              <Link href={`/admin/clinics/${clinic.id}`} className="grid gap-4 border-b border-[#ede4de] px-5 py-4 text-sm transition last:border-b-0 hover:bg-[#f5efeb] lg:grid-cols-[44px_minmax(220px,1.2fr)_minmax(180px,0.9fr)_120px_150px_120px] lg:items-center">
+              <Link href={`/admin/clinics/${clinic.id}`} className={`grid gap-4 border-b border-[#ede4de] px-5 py-4 text-sm transition last:border-b-0 hover:bg-[#f5efeb] ${ROW_COLUMNS} lg:items-center`}>
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#201715] text-[#f1d6bd]"><Building2 className="h-4 w-4" /></span>
                 <span>
                   <span className="block font-semibold text-[#2e2421]">{clinic.name}{clinic.usesDefaultLogo ? <Badge variant="secondary" className="ml-2 align-middle">Logo por defecto</Badge> : null}</span>
@@ -96,9 +108,26 @@ export function ClinicsList() {
                 <span className="text-xs text-[#6f625d]">
                   <span className="block">{ownerLabel(clinic)}</span>
                   <span className="mt-1 block">{clinic.slug}</span>
+                  <span className="mt-1 block text-[#8c7870] lg:hidden">
+                    {clinic.lastPayment ? `Último pago: ${formatPaymentDate(clinic.lastPayment.paidAt)} · ${formatCents(clinic.lastPayment.amountCents)} (IVA incl.)` : "Sin pagos"}
+                  </span>
                 </span>
                 <Badge variant={clinic.status === "active" ? "default" : "secondary"} className="w-fit capitalize">{clinic.status === "active" ? "Activa" : "Pendiente"}</Badge>
-                <span className="font-semibold">{clinic.templates.toLocaleString()} diseños</span>
+                <span className="font-semibold lg:hidden xl:block">{clinic.templates.toLocaleString()} diseños</span>
+                {clinic.lastPayment ? (
+                  <>
+                    <span className="hidden text-xs text-[#2e2421] lg:block">{formatPaymentDate(clinic.lastPayment.paidAt)}</span>
+                    <span className="hidden font-semibold tabular-nums lg:block">
+                      {formatCents(clinic.lastPayment.amountCents)}
+                      <span className="block text-[11px] font-normal text-[#8c7870]">IVA incl.</span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="hidden text-xs text-[#8c7870] lg:block">Sin pagos</span>
+                    <span className="hidden text-[#8c7870] lg:block">—</span>
+                  </>
+                )}
                 <span className="flex items-center gap-3 text-[#8c7870]"><Users className="h-4 w-4" /> {clinic.members}<MoreHorizontal className="ml-auto h-4 w-4" /><ArrowUpRight className="h-4 w-4" /></span>
               </Link>
             </div>
