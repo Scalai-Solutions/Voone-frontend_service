@@ -8,7 +8,14 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useCurrentClinic } from "@/features/clinics/api/useCurrentClinic";
 import { useStaffScope } from "@/features/members/staff-scope";
-import { AUDIENCE_TEST_NOTE } from "@/lib/member-kind";
+import {
+  TEST_ONLY_AUDIENCE,
+  audienceNotes,
+  offerTestOnlyAudience,
+  segmentCriteriaFor,
+  testOnlyAudienceLabel,
+} from "@/lib/member-kind";
+import { useTestMemberCount } from "@/features/members/api/useMembers";
 import { AutomationsPanel } from "@/features/notifications/components/automations-panel";
 import {
   adminSettingsApi,
@@ -33,7 +40,7 @@ import { InsertNameButton } from "./insert-name-button";
 const allMembersAudience = "all";
 /** The auto-created segment: members holding a bono with sessions left. */
 const activeBonoAudience = "activeBono";
-/** "all", "activeBono", or the id of a saved audience from the Audiencias tab. */
+/** "all", "activeBono", "testOnly" (test members only), or the id of a saved audience from the Audiencias tab. */
 type Audience = string;
 const finalNotificationStatuses = new Set<NotificationStatus>([
   "SENT",
@@ -81,11 +88,15 @@ export function CommunicationsPageClient({
     queryFn: () => getAudiences(clinic?.id ?? "", scope.apiBase),
   });
   const savedAudiences = audiencesQuery.data ?? [];
+  // The test members only offer themselves as an audience when the clinic has some.
+  const testMemberCount = useTestMemberCount({ enabled: Boolean(clinic?.id) }).data ?? null;
+  const offerTestOnly = offerTestOnlyAudience(testMemberCount);
   const [composeOpen, setComposeOpen] = React.useState(false);
   const [noticeTab, setNoticeTab] = useUrlTab(NOTICE_TABS, "manuales");
   const [title, setTitle] = React.useState("");
   const [body, setBody] = React.useState("");
   const [audience, setAudience] = React.useState<Audience>(allMembersAudience);
+  const notes = audienceNotes(audience);
   const [sendWhen, setSendWhen] = React.useState<"now" | "scheduled">("now");
   const [scheduledAt, setScheduledAt] = React.useState("");
   const [sendState, setSendState] = React.useState<
@@ -177,10 +188,11 @@ export function CommunicationsPageClient({
           scope.apiBase,
         );
       } else {
-        const criteria =
-          audience === activeBonoAudience
-            ? { activeBono: true }
-            : savedAudiences.find((row) => row.id === audience)?.criteria;
+        const criteria = segmentCriteriaFor(
+          audience,
+          savedAudiences,
+          testMemberCount,
+        );
 
         if (!criteria) {
           throw new Error(
@@ -490,6 +502,12 @@ export function CommunicationsPageClient({
                         {saved.name} · {saved.memberCount} personas
                       </option>
                     ))}
+                    {/* Kept listed while chosen, so the select never shows another audience than a send would target; the send refuses once the test members are gone. */}
+                    {offerTestOnly || audience === TEST_ONLY_AUDIENCE ? (
+                      <option value={TEST_ONLY_AUDIENCE}>
+                        {testOnlyAudienceLabel(testMemberCount)}
+                      </option>
+                    ) : null}
                   </select>
                 </label>
                 <label className="text-sm font-semibold">
@@ -505,6 +523,11 @@ export function CommunicationsPageClient({
                     <option value="scheduled">Programar fecha y hora</option>
                   </select>
                 </label>
+                {notes.underSelect ? (
+                  <p className="text-xs leading-5 text-[#806d63] sm:col-span-2">
+                    {notes.underSelect}
+                  </p>
+                ) : null}
               </div>
               {sendWhen === "scheduled" ? (
                 <label className="mt-4 block text-sm font-semibold">
@@ -561,9 +584,11 @@ export function CommunicationsPageClient({
                   onChange={setBody}
                 />
               </div>
-              <p className="mt-3 text-xs leading-5 text-[#806d63]">
-                {AUDIENCE_TEST_NOTE}
-              </p>
+              {notes.general ? (
+                <p className="mt-3 text-xs leading-5 text-[#806d63]">
+                  {notes.general}
+                </p>
+              ) : null}
               {audience === allMembersAudience && usesName(title, body) ? (
                 <p className="mt-3 rounded-xl bg-[#fff8ec] p-3 text-xs leading-5 text-[#806d63]">
                   Como el mensaje lleva el nombre, se enviará a cada cliente por
