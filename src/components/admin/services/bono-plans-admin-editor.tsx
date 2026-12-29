@@ -224,7 +224,7 @@ export function BonoPlansAdminEditor({ clinicId }: { clinicId: string }) {
         setConfirmingId(null);
         setNotice(
           result.status === "retired"
-            ? `"${plan.name}" was retired, not deleted, because clients already hold it. It no longer appears when recording visits.`
+            ? `"${plan.name}" was retired, not deleted, because members already hold it. It no longer appears when recording visits.`
             : `"${plan.name}" was deleted.`,
         );
       },
