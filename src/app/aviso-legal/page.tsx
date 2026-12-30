@@ -13,7 +13,7 @@ export default function AvisoLegal() {
       <h2>1. Datos identificativos</h2>
       <p>
         Titular: <strong>Voone Digital SL</strong>. NIF: <strong>B05593223</strong>. Domicilio:{" "}
-        <strong>Calle Arrianza nº 8, Planta 6, Puerta D, 28008 Madrid</strong>. Correo: <a href="mailto:business@voone.es">business@voone.es</a>. Sitio web:{" "}
+        <strong>Calle Arrianza nº 8, Planta 6, Puerta D, 28008 Madrid</strong>. Correo: <a href="mailto:info@voone.es">info@voone.es</a>. Sitio web:{" "}
         <a href="https://voone.es">voone.es</a>.
       </p>
 

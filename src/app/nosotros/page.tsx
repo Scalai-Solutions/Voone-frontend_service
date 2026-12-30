@@ -33,7 +33,7 @@ export default function Nosotros() {
         permiso para cada mensaje y nunca premiamos una reseña. Presencia, nunca insistencia.
       </p>
       <p>
-        ¿Hablamos? Escríbenos a <a href="mailto:business@voone.es">business@voone.es</a>.
+        ¿Hablamos? Escríbenos a <a href="mailto:info@voone.es">info@voone.es</a>.
       </p>
     </LegalPage>
   );
