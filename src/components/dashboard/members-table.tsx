@@ -23,6 +23,7 @@ import {
   type NotificationSegmentInput,
 } from "@/lib/api-client";
 import { AUDIENCE_TEST_NOTE, MEMBER_KINDS, emptyStateFor, kindLabel, kindTotal, membersCsv } from "@/lib/member-kind";
+import { pageRange } from "@/lib/page-range";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { cn } from "@/lib/utils";
 import { formatEuros } from "@/lib/euros";
@@ -186,8 +187,7 @@ export function MembersTable({
     return <div className="rounded-[24px] border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">No se pudieron cargar los miembros. Revisa la conexión con la API e inténtalo de nuevo.</div>;
   }
 
-  const firstShown = (page - 1) * MEMBERS_PAGE_SIZE + 1;
-  const lastShown = (page - 1) * MEMBERS_PAGE_SIZE + rows.length;
+  const { first: firstShown, last: lastShown } = pageRange(page, MEMBERS_PAGE_SIZE, rows.length, matching);
 
   return (
     <section className="space-y-6 text-[#2e2421]">
