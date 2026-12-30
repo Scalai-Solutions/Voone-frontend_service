@@ -340,6 +340,11 @@ export interface Clinic {
   members: number;
   templates: number;
   status: "active" | "setup";
+  /**
+   * The clinic's latest collected payment (amountCents includes IVA), on the admin's clinic list
+   * and detail. Null when it has paid nothing; absent on write responses, so treat missing like null.
+   */
+  lastPayment?: { paidAt: string; amountCents: number; currency: string } | null;
   users: ClinicUser[];
   onboardingCredentials?: {
     email: string;
@@ -1672,6 +1677,22 @@ export async function getBillingCheckoutUrl(
 ): Promise<{ url: string }> {
   return apiFetch<{ url: string }>(
     `/v1/billing/invites/${encodeURIComponent(token)}?interval=${interval}`,
+  );
+}
+
+/**
+ * The base prices (cents, before IVA) a payment link's clinic will be charged, per interval; null
+ * for one the backend could not tell. Has its own rate limit, separate from the checkout's; the
+ * payment page asks once per render and never retries. Unknown, expired or used link: 404. Takes an
+ * optional signal so a slow backend cannot hold the page.
+ */
+export async function getBillingInvitePrices(
+  token: string,
+  signal?: AbortSignal,
+): Promise<{ MONTH: number | null; YEAR: number | null }> {
+  return apiFetch<{ MONTH: number | null; YEAR: number | null }>(
+    `/v1/billing/invites/${encodeURIComponent(token)}/prices`,
+    { cache: "no-store", signal },
   );
 }
 

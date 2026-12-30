@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
-import { PLAN_PRICES, type BillingInterval } from "@/lib/billing";
+import { getBillingInvitePrices } from "@/lib/api-client";
+import type { BillingInterval } from "@/lib/billing";
+import { NEUTRAL_PRICE_TEXT, paymentPagePrices, type PricesResult } from "@/lib/payment-page";
 
 /**
  * Where a clinic lands from a payment link a Voone admin sent it. The link is the only credential,
@@ -20,15 +22,34 @@ const NOTICES: Record<string, string> = {
   failed: "No hemos podido abrir el pago. Inténtalo de nuevo en unos minutos.",
 };
 
-const OPTIONS: Array<{ interval: BillingInterval; param: "month" | "year"; title: string; note?: string }> = [
+const OPTIONS: Array<{ interval: BillingInterval; param: "month" | "year"; title: string }> = [
   { interval: "MONTH", param: "month", title: "Mensual" },
-  { interval: "YEAR", param: "year", title: "Anual", note: "Dos meses gratis" },
+  { interval: "YEAR", param: "year", title: "Anual" },
 ];
+
+/** How long the page waits for the amounts before it stops asking: a slow backend must not hold the page. */
+const PRICES_TIMEOUT_MS = 3000;
+
+/**
+ * The amounts to show for this link, asked once per render and never retried. A clinic's own price
+ * when it has one, else the standard text; but when the request fails for a reason that says nothing
+ * about the price (rate limit, server error, network, timeout) no figures are shown, because the
+ * standard ones could be wrong for this clinic. Stripe, not this page, decides what is charged.
+ */
+async function pricesFor(token: string) {
+  const result: PricesResult = await getBillingInvitePrices(token, AbortSignal.timeout(PRICES_TIMEOUT_MS)).then(
+    (prices) => ({ ok: true, prices }) as const,
+    (error: unknown) => ({ ok: false, error }) as const,
+  );
+
+  return paymentPagePrices(result);
+}
 
 export default async function PaymentPage({ params, searchParams }: PageProps<"/pago/[token]">) {
   const { token } = await params;
   const { aviso } = (await searchParams) as { aviso?: string };
   const notice = aviso ? NOTICES[aviso] : undefined;
+  const prices = await pricesFor(token);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-8 px-5 py-12">
@@ -47,8 +68,9 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {OPTIONS.map(({ interval, param, title, note }) => {
-          const price = PLAN_PRICES[interval];
+        {OPTIONS.map(({ interval, param, title }) => {
+          const price = prices[interval];
+          const note = interval === "YEAR" && prices.yearlyNote ? "Dos meses gratis" : undefined;
 
           return (
             <section key={interval} className="flex flex-col gap-4 rounded-[26px] border border-[#ded2cb] bg-white/80 p-6">
@@ -56,11 +78,17 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
                 <h2 className="text-lg font-semibold text-[#35241f]">{title}</h2>
                 {note ? <p className="text-sm text-[#9f6b45]">{note}</p> : null}
               </div>
-              <p className="text-4xl font-semibold text-[#35241f]">
-                {price.base}
-                <span className="ml-1 text-base font-normal text-[#6f5b52]">{price.per}</span>
-              </p>
-              <p className="text-sm text-[#6f5b52]">+ 21 % de IVA: {price.withVat} {price.per}</p>
+              {price ? (
+                <>
+                  <p className="text-4xl font-semibold text-[#35241f]">
+                    {price.base}
+                    <span className="ml-1 text-base font-normal text-[#6f5b52]">{price.per}</span>
+                  </p>
+                  <p className="text-sm text-[#6f5b52]">+ 21 % de IVA: {price.withVat} {price.per}</p>
+                </>
+              ) : (
+                <p className="text-sm text-[#6f5b52]">{NEUTRAL_PRICE_TEXT}</p>
+              )}
               {/* A plain link, not next/link: following it creates the Stripe session, so it must never be prefetched. */}
               <a
                 href={`/pago/${encodeURIComponent(token)}/ir?periodo=${param}`}

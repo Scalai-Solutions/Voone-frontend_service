@@ -81,6 +81,16 @@ export interface PlatformMetrics {
     fiveStarGoogleClicks: number;
     comments: number;
   };
+  /**
+   * What Stripe collected from clinics (sandbox clinics left out), amounts in cents excluding IVA (the
+   * backend subtracts it). Absent from a backend that predates payments, so readers must check it.
+   */
+  revenue?: {
+    collectedThisMonthCents: number;
+    collectedTotalCents: number;
+    payingClinics: number;
+    pastDueClinics: number;
+  };
   clinicsBreakdown: Array<{
     id: string;
     name: string;
@@ -90,6 +100,9 @@ export interface PlatformMetrics {
     referrals: number;
     communicationsSent: number;
     fiveStarGoogleClicks: number;
+    /** The two below come with `revenue`; absent from an older backend. */
+    lastPaymentAt?: string | null;
+    collectedTotalCents?: number;
   }>;
 }
 
