@@ -45,15 +45,21 @@ export function StatCard({ label, value, detail, className }: { label: string; v
   );
 }
 
-export function EmptyState({ title, message, action }: { title: string; message: string; action?: { href: string; label: string } }) {
+export function EmptyState({ title, message, action }: { title: string; message: string; action?: { label: string; href: string } | { label: string; onClick: () => void } }) {
   return (
     <div className="rounded-lg border border-dashed border-border bg-card/70 p-8 text-center">
       <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">{message}</p>
       {action ? (
-        <Button asChild className="mt-5">
-          <Link href={action.href}>{action.label}</Link>
-        </Button>
+        "href" in action ? (
+          <Button asChild className="mt-5">
+            <Link href={action.href}>{action.label}</Link>
+          </Button>
+        ) : (
+          <Button type="button" className="mt-5" onClick={action.onClick}>
+            {action.label}
+          </Button>
+        )
       ) : null}
     </div>
   );

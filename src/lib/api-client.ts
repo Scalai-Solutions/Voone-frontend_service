@@ -403,6 +403,8 @@ export interface NotificationSegmentInput {
   birthMonth?: number;
   /** "YYYY-MM-DD": signed up on or after this day. */
   joinedAfter?: string;
+  /** Only the clinic's test members; never counts toward the quota or any figure. */
+  testOnly?: boolean;
 }
 
 export interface SegmentNotificationInput extends NotificationMessageInput {

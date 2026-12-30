@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import type { Member } from "./api-client.ts";
 import {
   AUDIENCE_TEST_NOTE,
+  AUDIENCE_TEST_ONLY_NOTE,
   MEMBER_CSV_HEADERS,
+  TEST_ONLY_AUDIENCE,
   bonoDeleteMessage,
   canAddTestMember,
   csvRow,
@@ -12,12 +14,16 @@ import {
   kindLabel,
   kindQuery,
   kindTotal,
+  audienceNotes,
   memberLabel,
   membersCsv,
+  offerTestOnlyAudience,
   referralNote,
   refreshConfirmMessage,
+  segmentCriteriaFor,
   testMemberErrorMessage,
   testMemberOutcome,
+  testOnlyAudienceLabel,
 } from "./member-kind.ts";
 
 const member = (over: Partial<Member> = {}): Member => ({
@@ -355,6 +361,59 @@ describe("testMemberOutcome", () => {
       assert.equal(outcome.kind, "not-test");
       assert.equal(outcome.showTestBadge, false);
       assert.match(outcome.message, /^El servidor no ha marcado el miembro como de prueba/);
+    }
+  });
+});
+
+describe("the test-only send audience", () => {
+  it("is offered only when the clinic has at least one test member", () => {
+    assert.equal(offerTestOnlyAudience(2), true);
+    assert.equal(offerTestOnlyAudience(1), true);
+    assert.equal(offerTestOnlyAudience(0), false);
+    assert.equal(offerTestOnlyAudience(null), false);
+    assert.equal(offerTestOnlyAudience(undefined), false);
+  });
+
+  it("is labelled with the count, singular and plural", () => {
+    assert.equal(testOnlyAudienceLabel(2), "Solo miembros de prueba · 2 personas");
+    assert.equal(testOnlyAudienceLabel(1), "Solo miembros de prueba · 1 persona");
+    assert.equal(testOnlyAudienceLabel(null), "Solo miembros de prueba");
+  });
+
+  it("has an id that cannot be a saved audience id and does not collide with the built-ins", () => {
+    assert.notEqual(TEST_ONLY_AUDIENCE, "all");
+    assert.notEqual(TEST_ONLY_AUDIENCE, "activeBono");
+  });
+
+  it("sends through the testOnly criterion", () => {
+    assert.deepEqual(segmentCriteriaFor(TEST_ONLY_AUDIENCE, [], 2), { testOnly: true });
+  });
+
+  it("does not send to a test-only audience that vanished because the test members were deleted", () => {
+    assert.equal(segmentCriteriaFor(TEST_ONLY_AUDIENCE, [], 0), undefined);
+    assert.equal(segmentCriteriaFor(TEST_ONLY_AUDIENCE, [], null), undefined);
+  });
+
+  it("keeps the other audiences' criteria", () => {
+    const saved = [{ id: "a1", criteria: { tier: "Gold" } }];
+
+    assert.deepEqual(segmentCriteriaFor("activeBono", saved, 0), { activeBono: true });
+    assert.deepEqual(segmentCriteriaFor("a1", saved, 0), { tier: "Gold" });
+    assert.equal(segmentCriteriaFor("gone", saved, 3), undefined);
+  });
+
+  it("the helper under the select says only testers receive it and it is not counted; other audiences keep the general note", () => {
+    assert.equal(
+      AUDIENCE_TEST_ONLY_NOTE,
+      "Solo recibirán este mensaje tus miembros de prueba. No cuenta en tus métricas ni en tu cupo.",
+    );
+    assert.deepEqual(audienceNotes(TEST_ONLY_AUDIENCE), {
+      underSelect: AUDIENCE_TEST_ONLY_NOTE,
+      general: null,
+    });
+
+    for (const audience of ["all", "activeBono", "a1"]) {
+      assert.deepEqual(audienceNotes(audience), { underSelect: null, general: AUDIENCE_TEST_NOTE });
     }
   });
 });

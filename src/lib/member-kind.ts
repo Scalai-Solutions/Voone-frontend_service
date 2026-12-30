@@ -1,4 +1,4 @@
-import type { Member, MemberKind } from "./api-client.ts";
+import type { Member, MemberKind, NotificationSegmentInput } from "./api-client.ts";
 
 /**
  * The pure rules behind the "test member" screens: the Todos / Reales / Test switch, the empty
@@ -250,6 +250,56 @@ export const memberLabel = (member: Pick<Member, "name" | "isTest">): string =>
 
 /** The one line under audience sizes and send buttons: test members get the message, not the count. */
 export const AUDIENCE_TEST_NOTE = "Los miembros de prueba reciben los envíos pero no se cuentan.";
+
+/** The send screen's "Solo miembros de prueba" option; not an id a saved audience can have (those are UUIDs). */
+export const TEST_ONLY_AUDIENCE = "testOnly";
+
+/** The helper under the Segmento select while the test-only audience is chosen. */
+export const AUDIENCE_TEST_ONLY_NOTE =
+  "Solo recibirán este mensaje tus miembros de prueba. No cuenta en tus métricas ni en tu cupo.";
+
+/** The test-only audience is offered only when the clinic has a test member to send to. */
+export const offerTestOnlyAudience = (testCount: number | null | undefined): boolean =>
+  typeof testCount === "number" && testCount > 0;
+
+/** The select option's text, with the count once it is known. */
+export const testOnlyAudienceLabel = (testCount: number | null | undefined): string => {
+  const label = "Solo miembros de prueba";
+
+  if (typeof testCount !== "number") return label;
+
+  return `${label} · ${testCount} ${testCount === 1 ? "persona" : "personas"}`;
+};
+
+/**
+ * The notes on the send screen. The test-only audience says, under the Segmento select, that only
+ * testers receive it and it is not counted; every other audience keeps the general line by the
+ * send button (test members get the message but are not counted).
+ */
+export const audienceNotes = (
+  audience: string,
+): { underSelect: string | null; general: string | null } =>
+  audience === TEST_ONLY_AUDIENCE
+    ? { underSelect: AUDIENCE_TEST_ONLY_NOTE, general: null }
+    : { underSelect: null, general: AUDIENCE_TEST_NOTE };
+
+/**
+ * The criteria a segment send targets for the chosen audience (everything but "all members", which
+ * is a broadcast), or undefined when the audience no longer exists: a saved audience deleted
+ * elsewhere, or the test-only one once the test members are gone. The screen refuses to send then.
+ */
+export const segmentCriteriaFor = (
+  audience: string,
+  saved: ReadonlyArray<{ id: string; criteria: NotificationSegmentInput }>,
+  testCount: number | null | undefined,
+): NotificationSegmentInput | undefined => {
+  if (audience === "activeBono") return { activeBono: true };
+  if (audience === TEST_ONLY_AUDIENCE) {
+    return offerTestOnlyAudience(testCount) ? { testOnly: true } : undefined;
+  }
+
+  return saved.find((row) => row.id === audience)?.criteria;
+};
 
 /**
  * The template save's confirmation. `eligible` is the backend's count of real members holding a

@@ -23,6 +23,7 @@ import {
   type NotificationSegmentInput,
 } from "@/lib/api-client";
 import { AUDIENCE_TEST_NOTE, MEMBER_KINDS, emptyStateFor, kindLabel, kindTotal, membersCsv } from "@/lib/member-kind";
+import { pageRange } from "@/lib/page-range";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { cn } from "@/lib/utils";
 import { formatEuros } from "@/lib/euros";
@@ -114,8 +115,6 @@ export function MembersTable({
   // What the selected kind covers across the clinic (the "de N en total" of a filtered list).
   const clinicTotal = kindTotal(kind, counts);
   const showCreator = canAddTestMember && !scope.clinicId;
-  // The switch appears once there is a test member to switch to (and stays while one is chosen).
-  const showKinds = (counts.test ?? 0) > 0 || kind !== "all";
   const tierNames = React.useMemo(() => (tiers.data ?? []).map((row) => row.tier), [tiers.data]);
   const totalPages = matching === null ? null : Math.max(1, Math.ceil(matching / MEMBERS_PAGE_SIZE));
   const filtered = debouncedSearch.trim() !== "" || tier !== undefined;
@@ -188,8 +187,7 @@ export function MembersTable({
     return <div className="rounded-[24px] border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">No se pudieron cargar los miembros. Revisa la conexión con la API e inténtalo de nuevo.</div>;
   }
 
-  const firstShown = (page - 1) * MEMBERS_PAGE_SIZE + 1;
-  const lastShown = (page - 1) * MEMBERS_PAGE_SIZE + rows.length;
+  const { first: firstShown, last: lastShown } = pageRange(page, MEMBERS_PAGE_SIZE, rows.length, matching);
 
   return (
     <section className="space-y-6 text-[#2e2421]">
@@ -252,21 +250,19 @@ export function MembersTable({
                 </div>
               ) : null}
             </div>
-            {showKinds ? (
-              <div role="group" aria-label="Tipo de miembro" className="flex overflow-hidden rounded-2xl border border-[#ded1c8] bg-[#fffdfb]">
-                {MEMBER_KINDS.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={kind === option}
-                    onClick={() => chooseKind(option)}
-                    className={cn("px-4 py-3 text-sm font-semibold transition", kind === option ? "bg-[#2d211e] text-[#fff9f4]" : "text-[#5c4840] hover:bg-[#f6eee8]")}
-                  >
-                    {kindLabel(option)}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            <div role="group" aria-label="Tipo de miembro" className="flex overflow-hidden rounded-2xl border border-[#ded1c8] bg-[#fffdfb]">
+              {MEMBER_KINDS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={kind === option}
+                  onClick={() => chooseKind(option)}
+                  className={cn("px-4 py-3 text-sm font-semibold transition", kind === option ? "bg-[#2d211e] text-[#fff9f4]" : "text-[#5c4840] hover:bg-[#f6eee8]")}
+                >
+                  {kindLabel(option)}
+                </button>
+              ))}
+            </div>
             <button type="button" data-tour="members-export" onClick={() => void exportMembersCsv()} disabled={exporting || matching === 0} className="rounded-2xl bg-[#b8864b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#9e6d3d] disabled:cursor-not-allowed disabled:opacity-60"><Download size={16} className="mr-2 inline" />{exporting ? "Exportando..." : "Exportar"}</button>
           </div>
           {exportError ? <p className="-mt-3 text-sm font-semibold text-[#b94135]">No se pudo exportar la lista. Inténtalo de nuevo.</p> : null}
@@ -283,7 +279,8 @@ export function MembersTable({
 
             if (empty.variant === "no-results") return <EmptyState title={empty.title} message={empty.message} />;
             // Nobody of this kind yet: the test list points at the create button, the others at the sign-up.
-            if (kind === "test") return <EmptyState title={empty.title} message={empty.message} />;
+            // A reception user cannot add one (the route refuses), so no button for them.
+            if (kind === "test") return <EmptyState title={empty.title} message={empty.message} action={showCreator ? { label: "Añadir miembro de prueba", onClick: () => { setCreatorOpen(true); window.scrollTo({ top: 0, behavior: "smooth" }); } } : undefined} />;
 
             return (
               <div data-tour="members-list" data-tour-empty="">
