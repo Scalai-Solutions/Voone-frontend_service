@@ -119,7 +119,7 @@ export function LocalLoginForm({
             setIdentifier(event.target.value);
             setError(null);
           }}
-          placeholder="nombre@voone.ai o +34 600 000 000"
+          placeholder="nombre@voone.es o +34 600 000 000"
         />
       </div>
       <div>

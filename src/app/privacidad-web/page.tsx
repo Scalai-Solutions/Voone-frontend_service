@@ -18,7 +18,7 @@ export default function PrivacidadWeb() {
       <h2>1. Responsable del tratamiento</h2>
       <p>
         <strong>Voone Digital SL</strong>, con NIF <strong>B05593223</strong> y domicilio en{" "}
-        <strong>Calle Arrianza nº 8, Planta 6, Puerta D, 28008 Madrid</strong>. Contacto: <a href="mailto:business@voone.ai">business@voone.ai</a>.
+        <strong>Calle Arrianza nº 8, Planta 6, Puerta D, 28008 Madrid</strong>. Contacto: <a href="mailto:info@voone.es">info@voone.es</a>.
       </p>
 
       <h2>2. Datos que tratamos</h2>
@@ -49,7 +49,7 @@ export default function PrivacidadWeb() {
       <h2>6. Tus derechos</h2>
       <p>
         Puedes ejercer tus derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad
-        escribiendo a <a href="mailto:business@voone.ai">business@voone.ai</a>. También puedes reclamar ante la Agencia
+        escribiendo a <a href="mailto:info@voone.es">info@voone.es</a>. También puedes reclamar ante la Agencia
         Española de Protección de Datos (aepd.es).
       </p>
     </LegalPage>

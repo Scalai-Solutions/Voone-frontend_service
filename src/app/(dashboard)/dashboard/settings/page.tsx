@@ -32,7 +32,7 @@ export default async function SettingsPage() {
           <h1 className="mt-2 font-serif text-5xl font-semibold tracking-[-0.03em]">Cuenta y centro</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#927e72]">Gestiona acceso, seguridad, facturación, soporte y los datos operativos de tu clínica.</p>
         </div>
-        <a href="mailto:support@voone.ai" className="inline-flex items-center gap-2 rounded-full bg-[#b8864b] px-5 py-3 text-sm font-semibold text-white shadow-sm"><LifeBuoy className="h-4 w-4" /> Contactar soporte</a>
+        <a href="mailto:info@voone.es" className="inline-flex items-center gap-2 rounded-full bg-[#b8864b] px-5 py-3 text-sm font-semibold text-white shadow-sm"><LifeBuoy className="h-4 w-4" /> Contactar soporte</a>
       </div>
 
       <div className="mt-7 grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -95,7 +95,7 @@ export default async function SettingsPage() {
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#dcb17b]">Soporte</p>
             <h2 className="mt-2 font-serif text-2xl font-semibold">Necesitas ayuda?</h2>
             <p className="mt-3 text-sm leading-6 text-[#c9b7ad]">Escríbenos para facturación, problemas de acceso, diseños de tarjeta o solicitudes legales.</p>
-            <a href="mailto:support@voone.ai" className="mt-5 inline-flex rounded-full bg-[#f5e8dd] px-4 py-2 text-sm font-semibold text-[#35241f]">Abrir email</a>
+            <a href="mailto:info@voone.es" className="mt-5 inline-flex rounded-full bg-[#f5e8dd] px-4 py-2 text-sm font-semibold text-[#35241f]">Abrir email</a>
           </section>
         </aside>
       </div>
