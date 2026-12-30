@@ -32,8 +32,8 @@ function parseRole(value: string | undefined): Role {
 }
 
 function roleForLocalAccount(value: string | undefined): Role | undefined {
-  if (value === "client.voone.ai") return "owner";
-  if (value === "admin.voone.ai") return "voone_admin";
+  if (value === "client.voone.es") return "owner";
+  if (value === "admin.voone.es") return "voone_admin";
   return undefined;
 }
 

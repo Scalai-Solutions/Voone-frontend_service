@@ -21,7 +21,7 @@ import {
   type ModeStorage,
 } from "./sandbox-mode.ts";
 
-const ORIGIN = "https://app.voone.ai";
+const ORIGIN = "https://app.voone.es";
 const real = { sandbox: false };
 const realNoFlag = {};
 const sandbox = { sandbox: true };
@@ -148,9 +148,9 @@ describe("isGuardedUrl", () => {
     assert.equal(isGuardedUrl("/api/staffx/members", ORIGIN), false);
     assert.equal(isGuardedUrl("/api/auth/session", ORIGIN), false);
     assert.equal(isGuardedUrl("/dashboard", ORIGIN), false);
-    assert.equal(isGuardedUrl("https://api.voone.ai/api/staff/members", ORIGIN), false);
-    assert.equal(isGuardedUrl("http://app.voone.ai/api/staff/members", ORIGIN), false);
-    assert.equal(isGuardedUrl("https://api.voone.ai/v1/templates/current", ORIGIN), false);
+    assert.equal(isGuardedUrl("https://api.voone.es/api/staff/members", ORIGIN), false);
+    assert.equal(isGuardedUrl("http://app.voone.es/api/staff/members", ORIGIN), false);
+    assert.equal(isGuardedUrl("https://api.voone.es/v1/templates/current", ORIGIN), false);
   });
 });
 
@@ -178,9 +178,9 @@ describe("withModeHeader: request shapes", () => {
     const { calls, impl } = recordingFetch();
     const init = { method: "GET", headers: { a: "b" } };
 
-    await withModeHeader(impl, "sandbox", { origin: ORIGIN })("https://api.voone.ai/api/staff/members", init);
+    await withModeHeader(impl, "sandbox", { origin: ORIGIN })("https://api.voone.es/api/staff/members", init);
 
-    assert.equal(calls[0].input, "https://api.voone.ai/api/staff/members");
+    assert.equal(calls[0].input, "https://api.voone.es/api/staff/members");
     assert.equal(calls[0].init, init);
     assert.equal(sentMode(calls[0]), null);
   });
@@ -213,7 +213,7 @@ describe("withModeHeader: request shapes", () => {
 
   it("leaves a cross-origin Request object untouched", async () => {
     const { calls, impl } = recordingFetch();
-    const request = new Request("https://api.voone.ai/api/staff/members");
+    const request = new Request("https://api.voone.es/api/staff/members");
 
     await withModeHeader(impl, "sandbox", { origin: ORIGIN })(request);
 

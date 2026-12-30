@@ -63,7 +63,7 @@ export const PLACEHOLDERS = {
     owner: "Legal",
   },
   CONTACTO_PRIVACIDAD: {
-    ask: "Address for privacy requests. The landing uses business@voone.ai; is there a dedicated one (for example privacidad@voone.ai)?",
+    ask: "Address for privacy requests. The landing uses business@voone.es; is there a dedicated one (for example privacidad@voone.es)?",
     owner: "Voone",
   },
 } as const satisfies Record<string, PlaceholderInfo>;
