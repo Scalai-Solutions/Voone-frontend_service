@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  applyFailureMessage,
   buildPricePatch,
   centsToEuroInput,
   euroInputToCents,
   formatPlanEuros,
   formatPaymentDate,
+  hasUnsavedPrices,
   parsePricePatch,
   withVatCents,
 } from "./billing-prices.ts";
@@ -149,5 +151,40 @@ describe("formatPlanEuros", () => {
     assert.equal(formatPlanEuros(withVatCents(12900)), PLAN_PRICES.MONTH.withVat);
     assert.equal(formatPlanEuros(129000), PLAN_PRICES.YEAR.base);
     assert.equal(formatPlanEuros(withVatCents(129000)), PLAN_PRICES.YEAR.withVat);
+  });
+});
+
+describe("applyFailureMessage", () => {
+  const failure = (status: number, code?: string, detail?: string) => Object.assign(new Error("x"), { status, code, detail });
+
+  it("explains only the missing-subscription code, whatever the status", () => {
+    assert.match(applyFailureMessage(failure(409, "BILLING_NO_SUBSCRIPTION")) ?? "", /no tiene una suscripci/);
+  });
+
+  it("leaves every other 409 to the backend's own message", () => {
+    assert.equal(applyFailureMessage(failure(409, "BILLING_INTERVAL_MISMATCH", "otra periodicidad")), null);
+    assert.equal(applyFailureMessage(failure(409, "BILLING_ALREADY_ACTIVE")), null);
+    assert.equal(applyFailureMessage(failure(409)), null);
+  });
+
+  it("ignores things that are not API errors", () => {
+    assert.equal(applyFailureMessage(new Error("boom")), null);
+    assert.equal(applyFailureMessage("BILLING_NO_SUBSCRIPTION"), null);
+    assert.equal(applyFailureMessage(null), null);
+  });
+});
+
+describe("hasUnsavedPrices", () => {
+  const saved = { MONTH: "50,00", YEAR: "" };
+
+  it("is false while nothing was edited, ignoring surrounding spaces", () => {
+    assert.equal(hasUnsavedPrices(saved, saved), false);
+    assert.equal(hasUnsavedPrices({ MONTH: " 50,00 ", YEAR: "" }, saved), false);
+  });
+
+  it("is true when either field differs from what was saved", () => {
+    assert.equal(hasUnsavedPrices({ MONTH: "60", YEAR: "" }, saved), true);
+    assert.equal(hasUnsavedPrices({ MONTH: "50,00", YEAR: "500" }, saved), true);
+    assert.equal(hasUnsavedPrices({ MONTH: "", YEAR: "" }, saved), true);
   });
 });

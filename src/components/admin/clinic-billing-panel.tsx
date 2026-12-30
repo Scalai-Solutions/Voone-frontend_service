@@ -14,9 +14,11 @@ import {
   type BillingStatusView,
 } from "@/lib/billing";
 import {
+  applyFailureMessage,
   buildPricePatch,
   centsToEuroInput,
   formatPaymentDate,
+  hasUnsavedPrices,
   type PriceInputs,
   type PriceView,
 } from "@/lib/billing-prices";
@@ -29,8 +31,6 @@ const inputsOf = (prices: PriceView | undefined): PriceInputs => ({
   MONTH: prices?.MONTH.customCents != null ? centsToEuroInput(prices.MONTH.customCents) : "",
   YEAR: prices?.YEAR.customCents != null ? centsToEuroInput(prices.YEAR.customCents) : "",
 });
-
-const NO_SUBSCRIPTION = "Este centro no tiene una suscripción activa ni con pago pendiente, así que no hay nada que actualizar.";
 
 /**
  * What this centre pays Voone, for the admin: its status, the payment link to send, and, for a
@@ -120,7 +120,7 @@ export function ClinicBillingPanel({
       return Promise.resolve();
     }
 
-    return savePrices(patch.body, "Precios guardados. Los enlaces de pago nuevos y las suscripciones nuevas usarán estos importes.");
+    return savePrices(patch.body, "Precios guardados. Los enlaces de pago (también los ya enviados) y las suscripciones nuevas usarán estos importes. La suscripción en marcha no cambia hasta que pulses «Aplicar a la suscripción actual».");
   };
 
   const clearPrice = (interval: "MONTH" | "YEAR") =>
@@ -130,12 +130,17 @@ export function ClinicBillingPanel({
       interval,
     );
 
+  const unsavedPrices = hasUnsavedPrices(priceText, savedText);
+
   const applyPrices = () =>
     run(async () => {
       try {
         await adminRequest(`/api/admin/clinics/${encodeURIComponent(clinicId)}/billing/prices/apply`, { method: "POST" });
       } catch (caught) {
-        if (caught instanceof ApiError && caught.status === 409) throw new Error(NO_SUBSCRIPTION);
+        // Only the missing-subscription code is explained here; any other failure keeps the backend's own message.
+        const own = applyFailureMessage(caught);
+
+        if (own) throw new Error(own);
         throw caught;
       }
 
@@ -163,7 +168,7 @@ export function ClinicBillingPanel({
           <h2 className="font-serif text-2xl font-semibold tracking-tight">Suscripción</h2>
           <p className="mt-1 text-sm text-[#806d63]">
             {prices
-              ? `Lo que paga este centro a Voone: ${formatCents(prices.MONTH.effectiveCents)} al mes o ${formatCents(prices.YEAR.effectiveCents)} al año, más IVA.`
+              ? `Precio para suscripciones nuevas y enlaces de pago: ${formatCents(prices.MONTH.effectiveCents)} al mes o ${formatCents(prices.YEAR.effectiveCents)} al año, más IVA. La suscripción en marcha lo recibe al aplicarlo abajo.`
               : "Lo que paga este centro a Voone: 129 € al mes o 1.290 € al año, más IVA."}
           </p>
         </div>
@@ -269,10 +274,12 @@ export function ClinicBillingPanel({
 
             {view.status === "ACTIVE" || view.status === "PAST_DUE" ? (
               <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[#e4d8d1] pt-4">
-                <Button type="button" variant="outline" className="rounded-full" disabled={busy} onClick={() => void applyPrices()}>
+                <Button type="button" variant="outline" className="rounded-full" disabled={busy || unsavedPrices} onClick={() => void applyPrices()}>
                   Aplicar a la suscripción actual
                 </Button>
-                <span className="text-xs text-[#806d63]">El nuevo importe se cobra desde la próxima renovación.</span>
+                <span className="text-xs text-[#806d63]">
+                  {unsavedPrices ? "Guarda los cambios antes de aplicar." : "El nuevo importe se cobra desde la próxima renovación."}
+                </span>
               </div>
             ) : null}
           </div>

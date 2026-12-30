@@ -20,6 +20,8 @@ export const getClinicBilling = async (id: string): Promise<BillingStatusView | 
   );
 };
 
+const ADMIN_BILLING_READ_TIMEOUT_MS = 10_000;
+
 /**
  * The same for the admin pages, by clinic id and through the admin route: the public one answers 404
  * for a centre that is not active yet, and payment is taken before activation. Admin pages only.
@@ -28,6 +30,8 @@ export const getAdminClinicBilling = async (clinicId: string): Promise<BillingSt
   try {
     const response = await adminApiFetch(`/v1/admin/clinics/${encodeURIComponent(clinicId)}/billing`, {
       method: "GET",
+      // Generous: the backend bounds its own Stripe read, so this only stops a hung connection.
+      signal: AbortSignal.timeout(ADMIN_BILLING_READ_TIMEOUT_MS),
     });
 
     return response.ok ? ((await response.json()) as BillingStatusView) : null;

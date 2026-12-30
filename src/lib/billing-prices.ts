@@ -169,3 +169,21 @@ export const formatPlanEuros = (cents: number): string => {
 
   return `${text} €`.replace(/[\u00a0\u202f]/g, " ");
 };
+
+/** What the admin sees when "apply" finds no subscription to update. */
+export const NO_SUBSCRIPTION_MESSAGE =
+  "Este centro no tiene una suscripción activa ni con pago pendiente, así que no hay nada que actualizar.";
+
+/**
+ * The text for a failed "apply" that the panel writes itself: only the backend's missing-subscription
+ * code. Any other failure, including other 409s such as a billing interval that has not caught up
+ * yet, returns null so the panel shows the backend's own Spanish message.
+ */
+export const applyFailureMessage = (error: unknown): string | null =>
+  typeof error === "object" && error !== null && (error as { code?: unknown }).code === "BILLING_NO_SUBSCRIPTION"
+    ? NO_SUBSCRIPTION_MESSAGE
+    : null;
+
+/** True while a price field shows something other than what was last loaded or saved. */
+export const hasUnsavedPrices = (typed: PriceInputs, saved: PriceInputs): boolean =>
+  typed.MONTH.trim() !== saved.MONTH.trim() || typed.YEAR.trim() !== saved.YEAR.trim();

@@ -64,14 +64,16 @@ function MetricsBody({ metrics }: { metrics: PlatformMetrics }) {
         <MetricCard icon={Star} eyebrow="Reseñas 5★ en Google" value={formatCount(reviews.fiveStarGoogleClicks)} detail={`Pulsaron el botón de Google, de ${formatCount(reviews.fiveStar)} valoraciones de 5 estrellas`} />
       </section>
 
-      <Panel eyebrow="Ingresos" title="Lo que cobra Voone a los centros">
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <MetricCard icon={Banknote} eyebrow="Cobrado este mes" value={formatCents(revenue.collectedThisMonthCents)} detail="Sin IVA" />
-          <MetricCard icon={HandCoins} eyebrow="Cobrado en total" value={formatCents(revenue.collectedTotalCents)} detail="Sin IVA" />
-          <MetricCard icon={Building2} eyebrow="Centros que pagan" value={formatCount(revenue.payingClinics)} detail={`${formatCount(revenue.payingClinics)} de ${formatCount(metrics.clinics.total)} centros`} />
-          <MetricCard icon={AlertTriangle} eyebrow="Con pago fallido" value={formatCount(revenue.pastDueClinics)} detail="Su último cobro no se pudo realizar" />
-        </div>
-      </Panel>
+      {revenue ? (
+        <Panel eyebrow="Ingresos" title="Lo que cobra Voone a los centros">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <MetricCard icon={Banknote} eyebrow="Cobrado este mes" value={formatCents(revenue.collectedThisMonthCents)} detail="Sin IVA" />
+            <MetricCard icon={HandCoins} eyebrow="Cobrado en total" value={formatCents(revenue.collectedTotalCents)} detail="Sin IVA" />
+            <MetricCard icon={Building2} eyebrow="Centros que pagan" value={formatCount(revenue.payingClinics)} detail={`${formatCount(revenue.payingClinics)} de ${formatCount(metrics.clinics.total)} centros`} />
+            <MetricCard icon={AlertTriangle} eyebrow="Con pago fallido" value={formatCount(revenue.pastDueClinics)} detail="Su último cobro no se pudo realizar" />
+          </div>
+        </Panel>
+      ) : null}
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel eyebrow="Niveles" title="Personas y gasto por nivel">
@@ -143,9 +145,9 @@ function MetricsBody({ metrics }: { metrics: PlatformMetrics }) {
                   <th scope="col" className="py-2 pr-3 text-right">Dinero gastado</th>
                   <th scope="col" className="py-2 pr-3 text-right">Referidos</th>
                   <th scope="col" className="py-2 pr-3 text-right">Mensajes enviados</th>
-                  <th scope="col" className="py-2 pr-3 text-right">5★ en Google</th>
-                  <th scope="col" className="py-2 pr-3 text-right">Último pago</th>
-                  <th scope="col" className="py-2 text-right">Cobrado</th>
+                  <th scope="col" className={`py-2 text-right${revenue ? " pr-3" : ""}`}>5★ en Google</th>
+                  {revenue ? <th scope="col" className="py-2 pr-3 text-right">Último pago</th> : null}
+                  {revenue ? <th scope="col" className="py-2 text-right">Cobrado</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -161,14 +163,14 @@ function MetricsBody({ metrics }: { metrics: PlatformMetrics }) {
                     <td className="py-2.5 pr-3 text-right tabular-nums">{formatCents(row.spentCents)}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">{formatCount(row.referrals)}</td>
                     <td className="py-2.5 pr-3 text-right tabular-nums">{formatCount(row.communicationsSent)}</td>
-                    <td className="py-2.5 pr-3 text-right tabular-nums">{formatCount(row.fiveStarGoogleClicks)}</td>
-                    <td className="py-2.5 pr-3 text-right tabular-nums text-[#806d63]">{row.lastPaymentAt ? formatPaymentDate(row.lastPaymentAt) : "Sin pagos"}</td>
-                    <td className="py-2.5 text-right tabular-nums">{formatCents(row.collectedTotalCents)}</td>
+                    <td className={`py-2.5 text-right tabular-nums${revenue ? " pr-3" : ""}`}>{formatCount(row.fiveStarGoogleClicks)}</td>
+                    {revenue ? <td className="py-2.5 pr-3 text-right tabular-nums text-[#806d63]">{row.lastPaymentAt ? formatPaymentDate(row.lastPaymentAt) : "Sin pagos"}</td> : null}
+                    {revenue ? <td className="py-2.5 text-right tabular-nums">{formatCents(row.collectedTotalCents ?? 0)}</td> : null}
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="mt-3 text-xs text-[#927e72]">Cobrado es lo que ha pagado cada centro desde siempre, sin IVA.</p>
+            {revenue ? <p className="mt-3 text-xs text-[#927e72]">Cobrado es lo que ha pagado cada centro desde siempre, sin IVA.</p> : null}
           </div>
         ) : <Empty>Todavía no hay centros.</Empty>}
       </Panel>

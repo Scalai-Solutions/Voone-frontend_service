@@ -1682,15 +1682,17 @@ export async function getBillingCheckoutUrl(
 
 /**
  * The base prices (cents, before IVA) a payment link's clinic will be charged, per interval; null
- * for one the backend could not tell. Shares the link's rate limit with the checkout, so the
- * payment page asks once per render and never retries. Unknown, expired or used link: 404.
+ * for one the backend could not tell. Has its own rate limit, separate from the checkout's; the
+ * payment page asks once per render and never retries. Unknown, expired or used link: 404. Takes an
+ * optional signal so a slow backend cannot hold the page.
  */
 export async function getBillingInvitePrices(
   token: string,
+  signal?: AbortSignal,
 ): Promise<{ MONTH: number | null; YEAR: number | null }> {
   return apiFetch<{ MONTH: number | null; YEAR: number | null }>(
     `/v1/billing/invites/${encodeURIComponent(token)}/prices`,
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
 }
 
